@@ -63,6 +63,8 @@ class Wvd < Formula
 
   def install
     bin.install "wvd"
+    # Homebrew can also ask for pwsh, which clap does not accept, so name the shells.
+    generate_completions_from_executable(bin/"wvd", "completions", shells: [:bash, :zsh, :fish])
   end
 
   def caveats
@@ -75,6 +77,7 @@ class Wvd < Formula
 
   test do
     assert_equal "wvd #{version}", shell_output("#{bin}/wvd --version").strip
+    assert_match "complete -c wvd", (fish_completion/"wvd.fish").read
     # Tests run inside testpath, so relative paths avoid quoting it.
     (testpath/"config.toml").write ""
     (testpath/"media").mkpath
