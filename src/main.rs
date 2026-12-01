@@ -6,12 +6,12 @@ mod resume;
 mod ui;
 
 use anyhow::{Result, bail};
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
 use config::{Config, Paths};
 use library::Library;
 use std::{
     collections::HashMap,
-    io::{self, IsTerminal},
+    io::{self, IsTerminal, Write},
     path::PathBuf,
     sync::atomic::Ordering,
 };
@@ -52,6 +52,8 @@ enum Command {
     /// Back up or merge watch history
     #[command(subcommand)]
     History(HistoryCommand),
+    /// Print a shell completion script
+    Completions { shell: clap_complete::Shell },
 }
 
 #[derive(Subcommand)]
@@ -71,6 +73,15 @@ fn main() {
 
 fn run() -> Result<()> {
     let cli = Cli::parse();
+    // Before anything else, since completions need no configuration or history.
+    if let Some(Command::Completions { shell }) = cli.command {
+        let mut script = Vec::new();
+        clap_complete::generate(shell, &mut Cli::command(), "wvd", &mut script);
+        return match io::stdout().lock().write_all(&script) {
+            Err(error) if error.kind() != io::ErrorKind::BrokenPipe => Err(error.into()),
+            _ => Ok(()),
+        };
+    }
     let paths = Paths::new(cli.config.clone(), cli.data_dir)?;
     if matches!(cli.command, Some(Command::Config)) {
         println!(

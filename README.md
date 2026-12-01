@@ -70,6 +70,7 @@ wvd list                    # Print the library and watched status
 wvd config                  # Show configuration and history file locations
 wvd history export FILE     # Save a copy of your watch history
 wvd history import FILE     # Merge history saved on this or another computer
+wvd completions zsh         # Print tab completions for bash, zsh, fish, and others
 ```
 
 The browser needs an interactive terminal. Use `wvd list` in scripts or pipes.
@@ -166,6 +167,26 @@ when supplying command-line flags.
 On macOS the default configuration and SQLite history live under
 `~/Library/Application Support/wvd/`. On Linux they use the standard XDG
 configuration and data directories. `wvd config` prints exact paths.
+
+### Shell completions
+
+`wvd completions SHELL` prints a completion script for bash, zsh, fish,
+elvish, or PowerShell. Save it where your shell looks for completions, then
+open a new terminal.
+
+```sh
+# bash
+mkdir -p ~/.local/share/bash-completion/completions
+wvd completions bash > ~/.local/share/bash-completion/completions/wvd
+
+# zsh: also add `fpath=(~/.zfunc $fpath)` to ~/.zshrc before `compinit` runs
+mkdir -p ~/.zfunc
+wvd completions zsh > ~/.zfunc/_wvd
+
+# fish
+mkdir -p ~/.config/fish/completions
+wvd completions fish > ~/.config/fish/completions/wvd.fish
+```
 
 ### How files are organized
 

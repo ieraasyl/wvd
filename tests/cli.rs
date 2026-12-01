@@ -215,3 +215,24 @@ fn resume_reports_queries_with_nothing_to_play() {
         "{unstarted}"
     );
 }
+
+#[test]
+fn prints_completion_scripts_without_configuration() {
+    let dir = tempfile::tempdir().unwrap();
+    for (shell, marker) in [
+        ("bash", "_wvd()"),
+        ("zsh", "#compdef wvd"),
+        ("fish", "complete -c wvd"),
+    ] {
+        // A missing explicit configuration would fail any other command.
+        let result = command(dir.path())
+            .args(["completions", shell])
+            .output()
+            .unwrap();
+        assert!(result.status.success(), "{result:?}");
+        let script = String::from_utf8(result.stdout).unwrap();
+        assert!(script.contains(marker), "{shell}: {script}");
+        assert!(script.contains("resume"), "{shell}: {script}");
+    }
+    assert!(!dir.path().join("history").exists());
+}
