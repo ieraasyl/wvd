@@ -63,8 +63,7 @@ class Wvd < Formula
 
   def install
     bin.install "wvd"
-    # Homebrew can also ask for pwsh, which clap does not accept, so name the shells.
-    generate_completions_from_executable(bin/"wvd", "completions", shells: [:bash, :zsh, :fish])
+    generate_completions_from_executable(bin/"wvd", "completions")
   end
 
   def caveats
