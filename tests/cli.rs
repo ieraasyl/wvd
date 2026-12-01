@@ -188,3 +188,30 @@ fn searches_for_titles_named_like_commands_after_a_separator() {
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stderr).contains("interactive terminal"));
 }
+
+#[test]
+fn resume_reports_queries_with_nothing_to_play() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("config.toml"), "").unwrap();
+    fs::write(dir.path().join("Show - 01.mkv"), []).unwrap();
+    let resume = |query: &str| {
+        let result = command(dir.path())
+            .arg("--root")
+            .arg(dir.path())
+            .args(["resume", query])
+            .output()
+            .unwrap();
+        assert!(!result.status.success());
+        String::from_utf8(result.stderr).unwrap()
+    };
+    let unmatched = resume("zzz");
+    assert!(
+        unmatched.contains("No title in your library matches \"zzz\""),
+        "{unmatched}"
+    );
+    let unstarted = resume("show");
+    assert!(
+        unstarted.contains("Nothing to resume in Show"),
+        "{unstarted}"
+    );
+}

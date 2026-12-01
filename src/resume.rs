@@ -2,7 +2,46 @@ use crate::{
     db::Progress,
     library::{Library, Media},
 };
+use anyhow::{Context, Result, bail};
+use nucleo_matcher::{
+    Matcher,
+    pattern::{CaseMatching, Normalization, Pattern},
+};
 use std::{cmp::Ordering, collections::HashMap, path::PathBuf};
+
+/// What `wvd resume` plays: the first Continue watching item, or with a query, the item for the
+/// library title that matches it best.
+pub fn pick<'a>(
+    library: &'a Library,
+    history: &HashMap<PathBuf, Progress>,
+    query: Option<&str>,
+) -> Result<&'a Media> {
+    let candidates = candidates(library, history);
+    let Some(query) = query.map(str::trim).filter(|query| !query.is_empty()) else {
+        return candidates
+            .into_iter()
+            .next()
+            .context("Nothing to resume in this library. Open `wvd` to choose a video");
+    };
+    let mut titles: Vec<&str> = library.items().map(|item| item.title.as_str()).collect();
+    titles.sort_unstable();
+    titles.dedup();
+    let pattern = Pattern::parse(query, CaseMatching::Ignore, Normalization::Smart);
+    let matches = pattern.match_list(titles, &mut Matcher::default());
+    let Some(&(first, best)) = matches.first() else {
+        bail!("No title in your library matches \"{query}\"");
+    };
+    // Titles that match equally well are all fair answers, so one with something to resume wins.
+    let top: Vec<&str> = matches
+        .iter()
+        .take_while(|(_, score)| *score == best)
+        .map(|(title, _)| *title)
+        .collect();
+    candidates
+        .into_iter()
+        .find(|item| top.contains(&item.title.as_str()))
+        .with_context(|| format!("Nothing to resume in {first}. Open `wvd` to choose a video"))
+}
 
 pub fn candidates<'a>(
     library: &'a Library,
@@ -184,5 +223,53 @@ mod tests {
         );
         assert!(next_episode(&library, &extra, &history).is_none());
         assert!(next_episode(&library, &later_season, &history).is_none());
+    }
+
+    #[test]
+    fn resumes_the_title_that_best_matches_a_query() {
+        let [ao_first, ao_second, kuroko_first, kuroko_second, movie] = [
+            "Ao no Hako - 01.mkv",
+            "Ao no Hako - 02.mkv",
+            "Kuroko no Basket - 01.mkv",
+            "Kuroko no Basket - 02.mkv",
+            "Movie.mkv",
+        ]
+        .map(|name| crate::library::parse(PathBuf::from(name), None));
+        let mut library = Library::default();
+        for media in [&ao_first, &ao_second, &kuroko_first, &kuroko_second, &movie] {
+            library
+                .groups
+                .entry(media.group())
+                .or_default()
+                .push(media.clone());
+        }
+        let history: HashMap<_, _> = [(&ao_first, true, 1), (&kuroko_first, false, 2)]
+            .into_iter()
+            .map(|(media, watched, updated)| {
+                let progress = Progress {
+                    watched,
+                    updated,
+                    position: 60.0,
+                    ..Progress::default()
+                };
+                (media.path.clone(), progress)
+            })
+            .collect();
+        let picked = |query| pick(&library, &history, query).map(|item| item.path.clone());
+        assert_eq!(picked(None).unwrap(), kuroko_first.path);
+        assert_eq!(picked(Some("  ")).unwrap(), kuroko_first.path);
+        assert_eq!(picked(Some("ao")).unwrap(), ao_second.path);
+        assert_eq!(picked(Some("KUROKO")).unwrap(), kuroko_first.path);
+        let error = |query| {
+            pick(&library, &history, Some(query))
+                .unwrap_err()
+                .to_string()
+        };
+        assert_eq!(
+            error("movie"),
+            "Nothing to resume in Movie. Open `wvd` to choose a video"
+        );
+        assert_eq!(error("zzz"), "No title in your library matches \"zzz\"");
+        assert!(pick(&Library::default(), &history, None).is_err());
     }
 }

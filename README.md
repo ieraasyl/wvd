@@ -65,6 +65,7 @@ subtitles, and audio tracks.
 wvd --root /Volumes/Media    # Override library roots for this invocation
 wvd "ao no hako"             # Open with a fuzzy title search
 wvd resume                  # Pick up where you left off
+wvd resume "ao no hako"     # Continue the title that best matches a search
 wvd list                    # Print the library and watched status
 wvd config                  # Show configuration and history file locations
 wvd history export FILE     # Save a copy of your watch history
@@ -109,6 +110,8 @@ is something to resume or play next. For each series you started, it shows a
 partly watched regular episode or the next unwatched one after the episode you
 watched most recently. Unfinished movies and extras are also listed. Partly
 watched videos appear first, and `wvd resume` plays the first item in this list.
+`wvd resume TITLE` plays the item for the title that best matches a fuzzy
+search instead.
 
 Progress is saved every five seconds and when playback ends. Ctrl+C during
 playback saves the last reported position and exits both the player and CLI.

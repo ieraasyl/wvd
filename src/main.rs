@@ -5,7 +5,7 @@ mod player;
 mod resume;
 mod ui;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
 use config::{Config, Paths};
 use library::Library;
@@ -43,7 +43,10 @@ enum Command {
     /// Print your media library without opening the terminal interface
     List,
     /// Resume the latest unfinished video, or continue its series
-    Resume,
+    Resume {
+        /// Resume the title that best matches this fuzzy search instead
+        title: Option<String>,
+    },
     /// Print configuration and history locations
     Config,
     /// Back up or merge watch history
@@ -118,7 +121,7 @@ fn run() -> Result<()> {
     let mut store = db::Store::open(&paths.database)?;
     let restored =
         ui::restored_message(store.reattach(library.items().map(|item| item.path.as_path())));
-    if matches!(cli.command, Some(Command::List | Command::Resume))
+    if matches!(cli.command, Some(Command::List | Command::Resume { .. }))
         && let Some(message) = &restored
     {
         eprintln!("wvd: {message}");
@@ -130,18 +133,21 @@ fn run() -> Result<()> {
             _ => Ok(()),
         };
     }
+    // Chosen before the terminal check, so a query that finds nothing says so in scripts too.
+    let resume = match &cli.command {
+        Some(Command::Resume { title }) => {
+            Some(resume::pick(&library, &progress, title.as_deref())?.clone())
+        }
+        _ => None,
+    };
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
         bail!("The browser needs an interactive terminal. Use `wvd list` to print your library");
     }
     ctrlc::set_handler(|| player::INTERRUPTED.store(true, Ordering::Relaxed))?;
     let mut browser = ui::Browser::new(cli.query.unwrap_or_default());
-    let mut action = if matches!(cli.command, Some(Command::Resume)) {
-        let candidate = resume::candidates(&library, &progress)
-            .into_iter()
-            .next()
-            .context("Nothing to resume in this library. Open `wvd` to choose a video")?;
+    let mut action = if let Some(media) = resume {
         ui::Action::Play {
-            media: candidate.clone(),
+            media,
             restart: false,
         }
     } else {
