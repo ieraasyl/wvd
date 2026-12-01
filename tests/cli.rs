@@ -188,3 +188,107 @@ fn searches_for_titles_named_like_commands_after_a_separator() {
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stderr).contains("interactive terminal"));
 }
+
+#[test]
+fn resume_reports_queries_with_nothing_to_play() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("config.toml"), "").unwrap();
+    fs::write(dir.path().join("Show - 01.mkv"), []).unwrap();
+    let resume = |query: &str| {
+        let result = command(dir.path())
+            .arg("--root")
+            .arg(dir.path())
+            .args(["resume", query])
+            .output()
+            .unwrap();
+        assert!(!result.status.success());
+        String::from_utf8(result.stderr).unwrap()
+    };
+    let unmatched = resume("zzz");
+    assert!(
+        unmatched.contains("No title in your library matches \"zzz\""),
+        "{unmatched}"
+    );
+    let unstarted = resume("show");
+    assert!(
+        unstarted.contains("Nothing to resume in Show"),
+        "{unstarted}"
+    );
+}
+
+#[test]
+fn prints_completion_scripts_without_configuration() {
+    let dir = tempfile::tempdir().unwrap();
+    for (shell, marker) in [
+        ("bash", "_wvd()"),
+        ("zsh", "#compdef wvd"),
+        ("fish", "complete -c wvd"),
+    ] {
+        // A missing explicit configuration would fail any other command.
+        let result = command(dir.path())
+            .args(["completions", shell])
+            .output()
+            .unwrap();
+        assert!(result.status.success(), "{result:?}");
+        let script = String::from_utf8(result.stdout).unwrap();
+        assert!(script.contains(marker), "{shell}: {script}");
+        assert!(script.contains("resume"), "{shell}: {script}");
+    }
+    assert!(!dir.path().join("history").exists());
+}
+
+fn completion_script(shell: &str) -> String {
+    let dir = tempfile::tempdir().unwrap();
+    let result = command(dir.path())
+        .args(["completions", shell])
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{result:?}");
+    String::from_utf8(result.stdout).unwrap()
+}
+
+#[test]
+fn bash_completes_subcommands_and_their_values_from_the_first_word() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = dir.path().join("wvd.bash");
+    fs::write(&script, completion_script("bash")).unwrap();
+    // Call the completion function the way bash does when Tab is pressed after each line.
+    let probe = r#"
+        source "$1"; shift
+        for line in "$@"; do
+            read -ra COMP_WORDS <<< "$line"
+            [[ $line == *" " ]] && COMP_WORDS+=("")
+            COMP_CWORD=$(( ${#COMP_WORDS[@]} - 1 ))
+            COMPREPLY=()
+            _wvd wvd "${COMP_WORDS[COMP_CWORD]}" "${COMP_WORDS[COMP_CWORD-1]}"
+            echo "${COMPREPLY[*]}"
+        done
+    "#;
+    let result = Command::new("bash")
+        .args(["-c", probe, "probe"])
+        .arg(&script)
+        .args([
+            "wvd co",
+            "wvd completions z",
+            "wvd history ",
+            "wvd --root /tmp li",
+        ])
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{result:?}");
+    let replies = String::from_utf8(result.stdout).unwrap();
+    let replies: Vec<_> = replies.lines().collect();
+    assert_eq!(replies[0], "config completions");
+    assert_eq!(replies[1], "zsh");
+    assert!(replies[2].contains("export import"), "{replies:?}");
+    assert_eq!(replies[3], "list");
+}
+
+#[test]
+fn zsh_completes_subcommands_from_the_first_word() {
+    // zsh needs a terminal to complete, so check the grammar instead: no optional search comes
+    // before the subcommand, which zsh would otherwise expect in the first word.
+    let script = completion_script("zsh");
+    assert!(!script.contains("::query"), "{script}");
+    assert!(script.contains("case $line[1] in"), "{script}");
+}

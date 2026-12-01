@@ -35,6 +35,8 @@ impl Progress {
     pub fn status(&self) -> String {
         if self.watched {
             "Watched".to_owned()
+        } else if self.position > 0.0 && self.duration > 0.0 {
+            format!("Resume {} of {}", time(self.position), time(self.duration))
         } else if self.position > 0.0 {
             format!("Resume {}", time(self.position))
         } else {
@@ -1075,6 +1077,24 @@ mod tests {
 
         store.save(path, &Progress::default()).unwrap();
         assert!(!store.all().unwrap()[path].watched);
+    }
+
+    #[test]
+    fn describes_progress_with_the_length_when_known() {
+        let status = |position, duration, watched| {
+            Progress {
+                position,
+                duration,
+                watched,
+                updated: 0,
+            }
+            .status()
+        };
+        assert_eq!(status(754.0, 1450.0, false), "Resume 12:34 of 24:10");
+        assert_eq!(status(3725.0, 7200.0, false), "Resume 1:02:05 of 2:00:00");
+        assert_eq!(status(754.0, 0.0, false), "Resume 12:34");
+        assert_eq!(status(0.0, 1450.0, false), "Unwatched");
+        assert_eq!(status(754.0, 1450.0, true), "Watched");
     }
 
     fn progress(position: f64, updated: i64) -> Progress {

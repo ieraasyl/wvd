@@ -5,13 +5,13 @@ mod player;
 mod resume;
 mod ui;
 
-use anyhow::{Context, Result, bail};
-use clap::{Parser, Subcommand};
+use anyhow::{Result, bail};
+use clap::{Args, CommandFactory, Parser, Subcommand};
 use config::{Config, Paths};
 use library::Library;
 use std::{
     collections::HashMap,
-    io::{self, IsTerminal},
+    io::{self, IsTerminal, Write},
     path::PathBuf,
     sync::atomic::Ordering,
 };
@@ -27,6 +27,24 @@ struct Cli {
     command: Option<Command>,
     /// Fuzzy-search the library when opening the browser
     query: Option<String>,
+    #[command(flatten)]
+    options: Options,
+}
+
+/// The command line as completion scripts describe it, without the search. Shells would
+/// otherwise take the first word for the search and offer subcommands only after it, so
+/// `wvd completions <Tab>` found nothing. Search text has nothing to complete anyway.
+#[derive(Parser)]
+#[command(name = "wvd", version)]
+struct CompletionCli {
+    #[command(subcommand)]
+    command: Option<Command>,
+    #[command(flatten)]
+    options: Options,
+}
+
+#[derive(Args)]
+struct Options {
     /// Use a specific TOML configuration file
     #[arg(long, global = true)]
     config: Option<PathBuf>,
@@ -43,12 +61,17 @@ enum Command {
     /// Print your media library without opening the terminal interface
     List,
     /// Resume the latest unfinished video, or continue its series
-    Resume,
+    Resume {
+        /// Resume the title that best matches this fuzzy search instead
+        title: Option<String>,
+    },
     /// Print configuration and history locations
     Config,
     /// Back up or merge watch history
     #[command(subcommand)]
     History(HistoryCommand),
+    /// Print a shell completion script
+    Completions { shell: clap_complete::Shell },
 }
 
 #[derive(Subcommand)]
@@ -68,7 +91,21 @@ fn main() {
 
 fn run() -> Result<()> {
     let cli = Cli::parse();
-    let paths = Paths::new(cli.config.clone(), cli.data_dir)?;
+    // Before anything else, since completions need no configuration or history.
+    if let Some(Command::Completions { shell }) = cli.command {
+        let mut script = Vec::new();
+        clap_complete::generate(shell, &mut CompletionCli::command(), "wvd", &mut script);
+        return match io::stdout().lock().write_all(&script) {
+            Err(error) if error.kind() != io::ErrorKind::BrokenPipe => Err(error.into()),
+            _ => Ok(()),
+        };
+    }
+    let Options {
+        config: config_path,
+        data_dir,
+        roots,
+    } = cli.options;
+    let paths = Paths::new(config_path.clone(), data_dir)?;
     if matches!(cli.command, Some(Command::Config)) {
         println!(
             "Config: {}\nHistory: {}",
@@ -97,8 +134,7 @@ fn run() -> Result<()> {
             );
         }
         // The import is already saved, so library problems are reported without failing it.
-        let explicit = cli.config.is_some();
-        match restore_imported(explicit, &cli.roots, &paths, &mut store) {
+        match restore_imported(config_path.is_some(), &roots, &paths, &mut store) {
             Ok(Some(message)) => println!("{message}"),
             Ok(None) => {}
             Err(error) => {
@@ -107,9 +143,9 @@ fn run() -> Result<()> {
         }
         return Ok(());
     }
-    let mut config = Config::load(&paths.config, cli.config.is_some())?;
-    if !cli.roots.is_empty() {
-        config.media_dirs = cli.roots;
+    let mut config = Config::load(&paths.config, config_path.is_some())?;
+    if !roots.is_empty() {
+        config.media_dirs = roots;
     }
     let mut library = Library::scan(&config);
     for warning in &library.warnings {
@@ -118,7 +154,7 @@ fn run() -> Result<()> {
     let mut store = db::Store::open(&paths.database)?;
     let restored =
         ui::restored_message(store.reattach(library.items().map(|item| item.path.as_path())));
-    if matches!(cli.command, Some(Command::List | Command::Resume))
+    if matches!(cli.command, Some(Command::List | Command::Resume { .. }))
         && let Some(message) = &restored
     {
         eprintln!("wvd: {message}");
@@ -130,18 +166,21 @@ fn run() -> Result<()> {
             _ => Ok(()),
         };
     }
+    // Chosen before the terminal check, so a query that finds nothing says so in scripts too.
+    let resume = match &cli.command {
+        Some(Command::Resume { title }) => {
+            Some(resume::pick(&library, &progress, title.as_deref())?)
+        }
+        _ => None,
+    };
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
         bail!("The browser needs an interactive terminal. Use `wvd list` to print your library");
     }
     ctrlc::set_handler(|| player::INTERRUPTED.store(true, Ordering::Relaxed))?;
     let mut browser = ui::Browser::new(cli.query.unwrap_or_default());
-    let mut action = if matches!(cli.command, Some(Command::Resume)) {
-        let candidate = resume::candidates(&library, &progress)
-            .into_iter()
-            .next()
-            .context("Nothing to resume in this library. Open `wvd` to choose a video")?;
+    let mut action = if let Some(media) = resume {
         ui::Action::Play {
-            media: candidate.clone(),
+            media,
             restart: false,
         }
     } else {
@@ -221,4 +260,34 @@ fn list(
     }
     writeln!(output, "{} media files", library.items().count())?;
     output.flush()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn completions_describe_the_command_line_without_the_search() {
+        let (mut full, mut completion) = (Cli::command(), CompletionCli::command());
+        full.build();
+        completion.build();
+        let arguments = |command: &clap::Command| {
+            command
+                .get_arguments()
+                .map(|argument| argument.get_id().to_string())
+                .collect::<Vec<_>>()
+        };
+        let mut expected = arguments(&full);
+        expected.retain(|id| id != "query");
+        assert_eq!(arguments(&completion), expected);
+        assert_eq!(completion.get_name(), full.get_name());
+        assert_eq!(completion.get_version(), full.get_version());
+        let subcommands = |command: &clap::Command| {
+            command
+                .get_subcommands()
+                .map(|subcommand| subcommand.get_name().to_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(subcommands(&completion), subcommands(&full));
+    }
 }
