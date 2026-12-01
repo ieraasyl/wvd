@@ -172,9 +172,12 @@ configuration and data directories. `wvd config` prints exact paths.
 
 ### Shell completions
 
-`wvd completions SHELL` prints a completion script for bash, zsh, fish,
-elvish, or PowerShell. Save it where your shell looks for completions, then
-open a new terminal.
+Homebrew installs completions for bash, zsh, and fish. If your shell does not
+load them, follow Homebrew's [shell completion guide](https://docs.brew.sh/Shell-Completion).
+
+Otherwise, `wvd completions SHELL` prints a completion script for bash, zsh,
+fish, elvish, or PowerShell. Save it where your shell looks for completions,
+then open a new terminal.
 
 ```sh
 # bash
