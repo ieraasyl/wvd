@@ -169,7 +169,7 @@ fn run() -> Result<()> {
     // Chosen before the terminal check, so a query that finds nothing says so in scripts too.
     let resume = match &cli.command {
         Some(Command::Resume { title }) => {
-            Some(resume::pick(&library, &progress, title.as_deref())?.clone())
+            Some(resume::pick(&library, &progress, title.as_deref())?)
         }
         _ => None,
     };
@@ -260,4 +260,34 @@ fn list(
     }
     writeln!(output, "{} media files", library.items().count())?;
     output.flush()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn completions_describe_the_command_line_without_the_search() {
+        let (mut full, mut completion) = (Cli::command(), CompletionCli::command());
+        full.build();
+        completion.build();
+        let arguments = |command: &clap::Command| {
+            command
+                .get_arguments()
+                .map(|argument| argument.get_id().to_string())
+                .collect::<Vec<_>>()
+        };
+        let mut expected = arguments(&full);
+        expected.retain(|id| id != "query");
+        assert_eq!(arguments(&completion), expected);
+        assert_eq!(completion.get_name(), full.get_name());
+        assert_eq!(completion.get_version(), full.get_version());
+        let subcommands = |command: &clap::Command| {
+            command
+                .get_subcommands()
+                .map(|subcommand| subcommand.get_name().to_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(subcommands(&completion), subcommands(&full));
+    }
 }

@@ -112,8 +112,9 @@ partly watched regular episode or the next unwatched one after the episode you
 watched most recently. Unfinished movies and extras are also listed. Partly
 watched videos appear first, and `wvd resume` plays the first item in this list.
 `wvd resume TITLE` plays the item for the title that best matches a fuzzy
-search instead. It searches the names the browser shows, including `[titles]`
-overrides, and a name such as `"Show Season 2"` resumes only that season.
+search instead. It searches titles as the browser shows them, including
+`[titles]` overrides. Add a season, as in `"Show Season 2"` or `"Show S2"`, to
+resume only that season.
 
 Progress is saved every five seconds and when playback ends. Ctrl+C during
 playback saves the last reported position and exits both the player and CLI.

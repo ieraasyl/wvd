@@ -10,7 +10,7 @@ static CROSS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^(.*?)\b(\d{1,2})x(\d{1,3}(?:\.\d+)?)(?:\b|\s)").unwrap());
 static ANIME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^(.*?)\s+-\s+(\d+(?:\.\d+)?)(?:v\d+)?(?:\s|$)").unwrap());
-static SEASON: LazyLock<Regex> =
+pub(crate) static SEASON: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)\b(?:season\s*|s)(\d{1,2})\b").unwrap());
 static JUNK: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\b(?:\d{3,4}p|blu[ -]?ray|web[ -]?(?:dl|rip)|hdtv|hevc|x26[45]|h\.?26[45]|complete|collection|multi[ -]?sub|eac3)\b").unwrap()
