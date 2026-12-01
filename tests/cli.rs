@@ -236,3 +236,59 @@ fn prints_completion_scripts_without_configuration() {
     }
     assert!(!dir.path().join("history").exists());
 }
+
+fn completion_script(shell: &str) -> String {
+    let dir = tempfile::tempdir().unwrap();
+    let result = command(dir.path())
+        .args(["completions", shell])
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{result:?}");
+    String::from_utf8(result.stdout).unwrap()
+}
+
+#[test]
+fn bash_completes_subcommands_and_their_values_from_the_first_word() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = dir.path().join("wvd.bash");
+    fs::write(&script, completion_script("bash")).unwrap();
+    // Call the completion function the way bash does when Tab is pressed after each line.
+    let probe = r#"
+        source "$1"; shift
+        for line in "$@"; do
+            read -ra COMP_WORDS <<< "$line"
+            [[ $line == *" " ]] && COMP_WORDS+=("")
+            COMP_CWORD=$(( ${#COMP_WORDS[@]} - 1 ))
+            COMPREPLY=()
+            _wvd wvd "${COMP_WORDS[COMP_CWORD]}" "${COMP_WORDS[COMP_CWORD-1]}"
+            echo "${COMPREPLY[*]}"
+        done
+    "#;
+    let result = Command::new("bash")
+        .args(["-c", probe, "probe"])
+        .arg(&script)
+        .args([
+            "wvd co",
+            "wvd completions z",
+            "wvd history ",
+            "wvd --root /tmp li",
+        ])
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{result:?}");
+    let replies = String::from_utf8(result.stdout).unwrap();
+    let replies: Vec<_> = replies.lines().collect();
+    assert_eq!(replies[0], "config completions");
+    assert_eq!(replies[1], "zsh");
+    assert!(replies[2].contains("export import"), "{replies:?}");
+    assert_eq!(replies[3], "list");
+}
+
+#[test]
+fn zsh_completes_subcommands_from_the_first_word() {
+    // zsh needs a terminal to complete, so check the grammar instead: no optional search comes
+    // before the subcommand, which zsh would otherwise expect in the first word.
+    let script = completion_script("zsh");
+    assert!(!script.contains("::query"), "{script}");
+    assert!(script.contains("case $line[1] in"), "{script}");
+}

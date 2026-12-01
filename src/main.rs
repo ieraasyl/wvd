@@ -6,7 +6,7 @@ mod resume;
 mod ui;
 
 use anyhow::{Result, bail};
-use clap::{CommandFactory, Parser, Subcommand};
+use clap::{Args, CommandFactory, Parser, Subcommand};
 use config::{Config, Paths};
 use library::Library;
 use std::{
@@ -27,6 +27,24 @@ struct Cli {
     command: Option<Command>,
     /// Fuzzy-search the library when opening the browser
     query: Option<String>,
+    #[command(flatten)]
+    options: Options,
+}
+
+/// The command line as completion scripts describe it, without the search. Shells would
+/// otherwise take the first word for the search and offer subcommands only after it, so
+/// `wvd completions <Tab>` found nothing. Search text has nothing to complete anyway.
+#[derive(Parser)]
+#[command(name = "wvd", version)]
+struct CompletionCli {
+    #[command(subcommand)]
+    command: Option<Command>,
+    #[command(flatten)]
+    options: Options,
+}
+
+#[derive(Args)]
+struct Options {
     /// Use a specific TOML configuration file
     #[arg(long, global = true)]
     config: Option<PathBuf>,
@@ -76,13 +94,18 @@ fn run() -> Result<()> {
     // Before anything else, since completions need no configuration or history.
     if let Some(Command::Completions { shell }) = cli.command {
         let mut script = Vec::new();
-        clap_complete::generate(shell, &mut Cli::command(), "wvd", &mut script);
+        clap_complete::generate(shell, &mut CompletionCli::command(), "wvd", &mut script);
         return match io::stdout().lock().write_all(&script) {
             Err(error) if error.kind() != io::ErrorKind::BrokenPipe => Err(error.into()),
             _ => Ok(()),
         };
     }
-    let paths = Paths::new(cli.config.clone(), cli.data_dir)?;
+    let Options {
+        config: config_path,
+        data_dir,
+        roots,
+    } = cli.options;
+    let paths = Paths::new(config_path.clone(), data_dir)?;
     if matches!(cli.command, Some(Command::Config)) {
         println!(
             "Config: {}\nHistory: {}",
@@ -111,8 +134,7 @@ fn run() -> Result<()> {
             );
         }
         // The import is already saved, so library problems are reported without failing it.
-        let explicit = cli.config.is_some();
-        match restore_imported(explicit, &cli.roots, &paths, &mut store) {
+        match restore_imported(config_path.is_some(), &roots, &paths, &mut store) {
             Ok(Some(message)) => println!("{message}"),
             Ok(None) => {}
             Err(error) => {
@@ -121,9 +143,9 @@ fn run() -> Result<()> {
         }
         return Ok(());
     }
-    let mut config = Config::load(&paths.config, cli.config.is_some())?;
-    if !cli.roots.is_empty() {
-        config.media_dirs = cli.roots;
+    let mut config = Config::load(&paths.config, config_path.is_some())?;
+    if !roots.is_empty() {
+        config.media_dirs = roots;
     }
     let mut library = Library::scan(&config);
     for warning in &library.warnings {
