@@ -1,0 +1,110 @@
+{
+  "C1": [{ "file": "README.md", "anchor": "A terminal browser for your local movies, anime, and TV shows" }],
+  "C2": [
+    { "file": "README.md", "anchor": "Edit fuzzy title search" },
+    { "file": "src/ui.rs", "anchor": "self.query.push(c);" }
+  ],
+  "C3": [
+    { "file": "README.md", "anchor": "play in mpv" },
+    { "file": "src/player.rs", "anchor": "Command::new(&config.player)" }
+  ],
+  "C4": [
+    { "file": "README.md", "anchor": "wvd resume                  # Pick up where you left off" },
+    { "file": "src/main.rs", "anchor": "Resume {" }
+  ],
+  "C5": [
+    { "file": ".github/workflows/release.yml", "anchor": "platform: macos-arm64" },
+    { "file": ".github/workflows/release.yml", "anchor": "platform: linux-x86_64" },
+    { "file": "src/player.rs", "anchor": "os::unix::{fs::PermissionsExt, net::UnixStream}" },
+    { "file": "src/db.rs", "anchor": "os::unix::{" }
+  ],
+  "C6": [
+    { "file": "README.md", "anchor": "macOS, Apple Silicon" },
+    { "file": "README.md", "anchor": "macOS, Intel" },
+    { "file": "README.md", "anchor": "Linux, ARM64" },
+    { "file": "README.md", "anchor": "Linux, x86-64" },
+    { "file": ".github/workflows/release.yml", "anchor": "target: aarch64-apple-darwin" },
+    { "file": ".github/workflows/release.yml", "anchor": "target: x86_64-unknown-linux-musl" }
+  ],
+  "C7": [
+    { "file": "README.md", "anchor": "On macOS it also" },
+    { "file": "README.md", "anchor": "On Linux, install mpv with your distribution's package manager." },
+    { "file": "packaging/homebrew/render-formula.sh", "anchor": "depends_on \"mpv\"" },
+    { "file": "packaging/homebrew/render-formula.sh", "anchor": "wvd plays videos with mpv. Install it with your distribution's package manager." }
+  ],
+  "C8": [{ "file": "README.md", "anchor": "brew install ieraasyl/tap/wvd" }],
+  "C9": [{ "file": "README.md", "anchor": "Run `brew upgrade wvd` to update later." }],
+  "C10": [
+    { "file": "README.md", "anchor": "Homebrew installs completions for bash, zsh, and fish." },
+    { "file": "packaging/homebrew/render-formula.sh", "anchor": "generate_completions_from_executable" }
+  ],
+  "C11": [
+    { "file": ".github/workflows/release.yml", "anchor": "ASSET: wvd-${{ matrix.platform }}" },
+    { "file": ".github/workflows/release.yml", "anchor": "tar -czf \"dist/$ASSET.tar.gz\"" },
+    { "file": ".github/workflows/release.yml", "anchor": "sha256sum wvd-*.tar.gz > SHA256SUMS" }
+  ],
+  "C12": [{ "file": "README.md", "anchor": "run `uname -m` in Terminal" }],
+  "C13": [
+    { "file": "README.md", "anchor": "mkdir -p \"$HOME/.local/bin\"" },
+    { "file": "README.md", "anchor": "install -m 755 wvd \"$HOME/.local/bin/wvd\"" }
+  ],
+  "C14": [{ "file": "README.md", "anchor": "If macOS asks you to approve the downloaded binary" }],
+  "C15": [
+    { "file": "README.md", "anchor": "With Rust 1.100.0 or later" },
+    { "file": "README.md", "anchor": "cargo install wvd --locked" },
+    { "file": "Cargo.toml", "anchor": "rust-version = \"1.100.0\"" }
+  ],
+  "C16": [{ "file": "README.md", "anchor": "without looking up online metadata" }],
+  "C17": [
+    { "file": "README.md", "anchor": "Handles release names such as `Show.S02E10`" },
+    { "file": "README.md", "anchor": "Sorts episode numbers numerically." },
+    { "file": "src/library.rs", "anchor": "static STANDARD" },
+    { "file": "src/library.rs", "anchor": "static CROSS" },
+    { "file": "src/library.rs", "anchor": "static ANIME" }
+  ],
+  "C18": [
+    { "file": "README.md", "anchor": "Decimal episodes such as `22.5`, OVAs," },
+    { "file": "src/library.rs", "anchor": "ncop" }
+  ],
+  "C19": [
+    { "file": "README.md", "anchor": "For each series you started" },
+    { "file": "README.md", "anchor": "Unfinished movies and extras are also listed." },
+    { "file": "README.md", "anchor": "can advance to a later numbered season" },
+    { "file": "src/resume.rs", "anchor": "pub fn candidates" }
+  ],
+  "C20": [
+    { "file": "README.md", "anchor": "Progress is saved every five seconds" },
+    { "file": "src/player.rs", "anchor": "Duration::from_secs(5)" }
+  ],
+  "C21": [
+    { "file": "README.md", "anchor": "reaches the completion" },
+    { "file": "README.md", "anchor": "completion_threshold = 0.95" },
+    { "file": "src/config.rs", "anchor": "completion_threshold: 0.95," }
+  ],
+  "C22": [
+    { "file": "README.md", "anchor": "recognizes it by its size and a fingerprint of its contents" },
+    { "file": "src/db.rs", "anchor": "pub fn reattach" }
+  ],
+  "C23": [
+    { "file": "README.md", "anchor": "to save a copy of your watch" },
+    { "file": "README.md", "anchor": "the entry updated most recently" },
+    { "file": "src/main.rs", "anchor": "Export { file: PathBuf }" },
+    { "file": "src/main.rs", "anchor": "Import { file: PathBuf }" }
+  ],
+  "C24": [{ "file": "README.md", "anchor": "Use mpv's usual controls for seeking," }],
+  "C25": [
+    { "file": "README.md", "anchor": "After an episode finishes naturally, the" },
+    { "file": "README.md", "anchor": "waits for confirmation" },
+    { "file": "src/player.rs", "anchor": "--keep-open=no" },
+    { "file": "src/ui.rs", "anchor": "\" Play next episode? \"" }
+  ],
+  "C26": [
+    { "file": "README.md", "anchor": "Switch between episodes and specials/extras" },
+    { "file": "README.md", "anchor": "Jump to the next or previous unwatched video" }
+  ],
+  "C27": [
+    { "file": "README.md", "anchor": "Run `wvd` to browse `~/Movies`" },
+    { "file": "src/config.rs", "anchor": ".join(\"Movies\")" }
+  ],
+  "C28": [{ "file": "Cargo.toml", "anchor": "license = \"MIT\"" }]
+}

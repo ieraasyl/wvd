@@ -1,0 +1,306 @@
+/* Inlined into the page's <style> by build.mjs and hashed into the CSP. */
+
+:root {
+  --bg-light: #ffffff;
+  --bg-dark: #0d1117;
+  --fg-light: #1f2328;
+  --fg-dark: #e6edf3;
+  --muted-light: #59636e;
+  --muted-dark: #9198a1;
+  --accent-light: #0b6e78;
+  --accent-dark: #39c5cf;
+  --code-bg-light: #f6f8fa;
+  --code-bg-dark: #151b23;
+  --line-light: #d1d9e0;
+  --line-dark: #3d444d;
+
+  --bg: var(--bg-light);
+  --fg: var(--fg-light);
+  --muted: var(--muted-light);
+  --accent: var(--accent-light);
+  --code-bg: var(--code-bg-light);
+  --line: var(--line-light);
+
+  /* Fallback for browsers without light-dark() */
+  @media (prefers-color-scheme: dark) {
+    --bg: var(--bg-dark);
+    --fg: var(--fg-dark);
+    --muted: var(--muted-dark);
+    --accent: var(--accent-dark);
+    --code-bg: var(--code-bg-dark);
+    --line: var(--line-dark);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --bg: light-dark(var(--bg-light), var(--bg-dark));
+    --fg: light-dark(var(--fg-light), var(--fg-dark));
+    --muted: light-dark(var(--muted-light), var(--muted-dark));
+    --accent: light-dark(var(--accent-light), var(--accent-dark));
+    --code-bg: light-dark(var(--code-bg-light), var(--code-bg-dark));
+    --line: light-dark(var(--line-light), var(--line-dark));
+  }
+
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --sans: system-ui, sans-serif;
+
+  color-scheme: light dark;
+  accent-color: var(--accent);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 1rem/1.5 var(--sans);
+}
+
+header, main, footer {
+  max-inline-size: 50rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .5rem 1.5rem;
+  padding-block: .75rem;
+}
+
+.wordmark {
+  font: 700 1.25rem var(--mono);
+  color: var(--accent);
+  text-decoration: none;
+}
+
+nav ul {
+  display: flex;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: .15em;
+}
+
+a:focus-visible, button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+h1, h2, h3 {
+  font-family: var(--mono);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  margin-block: .5rem .75rem;
+  font-size: clamp(1.6rem, 1.2rem + 2vw, 2.4rem);
+}
+
+h2 {
+  margin-block: 2.5rem 1rem;
+  font-size: 1.4rem;
+}
+
+h3 {
+  margin-block: 1.75rem .5rem;
+  font-size: 1.1rem;
+}
+
+p, ul, ol {
+  margin-block: 0 1rem;
+}
+
+.lede {
+  font-size: 1.125rem;
+}
+
+.note, .release, figcaption {
+  color: var(--muted);
+}
+
+.note, .release {
+  margin-block-end: .5rem;
+}
+
+code {
+  font-family: var(--mono);
+  font-size: .95em;
+}
+
+/* Install commands: one click selects the whole command; long lines wrap instead of
+   scrolling the page sideways. */
+.cmd {
+  position: relative;
+  margin-block: 0 1rem;
+}
+
+.cmd pre {
+  margin: 0;
+  padding: .75rem 1rem;
+  padding-inline-end: 5.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--code-bg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cmd code {
+  user-select: all;
+}
+
+.hero-cmd pre {
+  border-color: var(--accent);
+}
+
+/* The button's space is reserved by the padding above, so revealing it moves nothing. */
+.copy {
+  position: absolute;
+  inset-block-start: .5rem;
+  inset-inline-end: .5rem;
+}
+
+.copy-button {
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  padding: .2rem .6rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: .875rem var(--sans);
+  cursor: pointer;
+}
+
+.tip {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: calc(100% + .5rem);
+  translate: 0 -50%;
+  padding: .1rem .5rem;
+  border-radius: 4px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: .875rem;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.copy-button[data-copied] + .tip,
+.copy-button[data-failed] + .tip {
+  opacity: 1;
+}
+
+.vh {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Terminal frames always use their own dark palette. */
+figure {
+  margin: 0;
+}
+
+.frame {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  border-radius: 6px;
+}
+
+.hero-frame {
+  margin-block: 1.5rem 0;
+}
+
+figcaption {
+  margin-block-start: .5rem;
+  font-size: .9rem;
+}
+
+.why li {
+  margin-block-end: .5rem;
+}
+
+.storyboard {
+  display: grid;
+  gap: 2rem;
+  padding-inline-start: 1.5rem;
+}
+
+/* The frame size from build.mjs (88x24 cells). Chrome logs an Issue for a lazy image whose
+   CSS height is auto unless the aspect ratio is explicit in CSS too. */
+.storyboard img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 904 / 504;
+  border-radius: 6px;
+}
+
+table {
+  border-collapse: collapse;
+  margin-block-end: 1rem;
+}
+
+th, td {
+  padding: .35rem 1rem .35rem 0;
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+}
+
+footer {
+  margin-block-start: 3rem;
+  padding-block: 1.5rem 2rem;
+  border-block-start: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+footer p {
+  margin-block-end: .5rem;
+}
+
+@media (max-width: 30rem) {
+  body {
+    font-size: .9375rem;
+  }
+
+  .lede {
+    font-size: 1rem;
+  }
+
+  h1 {
+    margin-block-start: .25rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .cmd pre, .copy-button, th, td, footer {
+    border-color: CanvasText;
+  }
+
+  .tip {
+    border: 1px solid CanvasText;
+  }
+}

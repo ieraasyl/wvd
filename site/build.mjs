@@ -1,13 +1,25 @@
-// Build the wvd homepage. Node built-ins only.
+// Build the wvd homepage into dist/. Node built-ins only, plus rsvg-convert and oxipng for
+// the preview image.
 //
-// So far this renders the captured demo frames (demo/frames/*.ans, from demo/capture.sh)
-// into SVG files in dist/frames/.
+// 1. Fill template.html with the release data and the captured demo frames.
+// 2. Convert the frames (demo/frames/*.ans, from demo/capture.sh) from ANSI to SVG.
+// 3. Minify the CSS, JS and HTML a little: comments and whitespace only.
+// 4. Hash the inline <style> and <script> into the Content-Security-Policy in _headers.
+// 5. Give the other files content-hashed names under /a/.
 //
-// Usage: node site/build.mjs
+// Environment:
+//   SITE_ORIGIN  https:// origin the site is served from, for canonical and og: URLs
+//   RELEASE_TAG  the release the page describes, such as v1.2.3
+//   FRAMES_DIR   captured frames (default: demo/frames)
+//
+// Usage: SITE_ORIGIN=https://... RELEASE_TAG=v1.2.3 node site/build.mjs
 
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { brotliCompressSync, constants as zlib } from 'node:zlib';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -270,17 +282,232 @@ export function frameToSvg(ansi, { columns, rows, name, ...options }) {
 
 // ---------------------------------------------------------------------------------------
 
-function main() {
-  const demo = join(here, 'demo');
-  const { columns, rows, frames } = JSON.parse(readFileSync(join(demo, 'frames.json'), 'utf8'));
-  const out = join(here, 'dist', 'frames');
-  mkdirSync(out, { recursive: true });
-  for (const frame of frames) {
-    const ansi = readFileSync(join(demo, 'frames', `${frame.name}.ans`), 'utf8');
-    const svg = frameToSvg(ansi, { columns, rows, name: frame.name });
-    writeFileSync(join(out, `${frame.name}.svg`), svg);
-    console.log(`build: dist/frames/${frame.name}.svg ${svg.length} bytes`);
+// Bytes budget for the compressed document: the first round trip of a new connection.
+const HTML_BUDGET = 14 * 1024;
+const OG_BUDGET = 300 * 1024;
+const PLATFORMS = ['macos-arm64', 'macos-x86_64', 'linux-arm64', 'linux-x86_64'];
+
+const sha256 = (data) => createHash('sha256').update(data);
+const fingerprint = (data) => sha256(data).digest('hex').slice(0, 10);
+const cspHash = (text) => `'sha256-${sha256(text).digest('base64')}'`;
+const escapeHtml = (s) => escapeXml(s).replace(/'/g, '&#39;');
+
+function minifyCss(css) {
+  return css
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*([{};,>])\s*/g, '$1')
+    .replace(/;}/g, '}')
+    .trim();
+}
+
+// Block comments and whole-line // comments only, and indentation. Line breaks stay, so
+// nothing depends on automatic semicolon insertion.
+function minifyJs(js) {
+  return js
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('//'))
+    .join('\n');
+}
+
+// HTML comments, data-claim attributes (only the copy check reads them) and indentation.
+// Content lines in the templates' <pre> blocks start at column 0, so they are unchanged.
+function minifyHtml(html) {
+  return html
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/ data-claim="[^"]*"/g, '')
+    .split('\n')
+    .map((line) => line.replace(/^\s+/, ''))
+    .filter(Boolean)
+    .join('\n');
+}
+
+/** Replace every {{name}} from values, failing on any unknown placeholder. */
+function fill(template, values, what) {
+  const out = template.replace(/\{\{(\w+)\}\}/g, (_, name) => {
+    if (!(name in values)) throw new Error(`${what}: no value for {{${name}}}`);
+    return values[name];
+  });
+  return out;
+}
+
+function run(command, args) {
+  const result = spawnSync(command, args, { encoding: 'utf8' });
+  if (result.error?.code === 'ENOENT') throw new Error(`${command} is required`);
+  if (result.status !== 0) {
+    throw new Error(`${command} failed: ${result.stderr || result.error?.message}`);
   }
+}
+
+function settings() {
+  const origin = (process.env.SITE_ORIGIN ?? '').replace(/\/+$/, '');
+  if (!/^https:\/\/[^/\s]+$/.test(origin)) {
+    throw new Error('SITE_ORIGIN must be set to an https:// origin, such as https://example.com');
+  }
+  const tag = process.env.RELEASE_TAG ?? '';
+  if (!/^v[0-9]+\.[0-9]+\.[0-9]+$/.test(tag)) {
+    throw new Error('RELEASE_TAG must be set to a release tag such as v1.2.3');
+  }
+  const frames = resolve(process.env.FRAMES_DIR ?? join(here, 'demo', 'frames'));
+  return { origin, tag, frames };
+}
+
+/** The 1200x630 preview image: wordmark, headline and the hero frame. No version number,
+ * since platforms cache the image. */
+function ogImage(heroGrid, dist) {
+  // Scaled below one pixel per unit, librsvg drops some crispEdges lines, such as pane
+  // borders, so the preview draws them antialiased.
+  const frame = renderSvg(heroGrid).svg.replace(
+    '<g fill="none" stroke-width="1" shape-rendering="crispEdges">',
+    '<g fill="none" stroke-width="1">',
+  );
+  const frameWidth = Number(frame.match(/width="(\d+)"/)[1]);
+  const frameHeight = Number(frame.match(/height="(\d+)"/)[1]);
+  const height = 440;
+  const width = Math.round((height * frameWidth) / frameHeight);
+  const nested = frame.replace(
+    /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="\d+" height="\d+"/,
+    `<svg x="${(1200 - width) / 2}" y="150" width="${width}" height="${height}"`,
+  );
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">` +
+    `<rect width="1200" height="630" fill="#010409"/>` +
+    `<g font-family="${FONT_FAMILY}" font-weight="bold">` +
+    `<text x="${(1200 - width) / 2}" y="105" font-size="56" fill="${PALETTE.fg[6]}">wvd</text>` +
+    `<text x="${(1200 - width) / 2 + 150}" y="105" font-size="42" fill="${PALETTE.fg[15]}">Pick up where you left off.</text>` +
+    `</g>${nested}</svg>`;
+  const source = join(dist, 'og.svg');
+  const png = join(dist, 'og.png');
+  writeFileSync(source, svg);
+  run('rsvg-convert', ['--width=1200', '--height=630', '--output', png, source]);
+  run('oxipng', ['--quiet', '--opt', '4', '--strip', 'safe', png]);
+  const data = readFileSync(png);
+  rmSync(source);
+  rmSync(png);
+  if (data.length > OG_BUDGET) {
+    throw new Error(`og.png is ${data.length} bytes, over the ${OG_BUDGET} byte budget`);
+  }
+  return data;
+}
+
+function main() {
+  const { origin, tag, frames: framesDir } = settings();
+  const dist = join(here, 'dist');
+  const assets = join(dist, 'a');
+  rmSync(dist, { recursive: true, force: true });
+  mkdirSync(assets, { recursive: true });
+
+  const demo = JSON.parse(readFileSync(join(here, 'demo', 'frames.json'), 'utf8'));
+  const { columns, rows } = demo;
+  const frame = Object.fromEntries(demo.frames.map((f) => [f.name, f]));
+  for (const name of ['hero', 'search', 'extras', 'play-next']) {
+    if (!frame[name]) throw new Error(`frames.json has no ${name} frame`);
+  }
+  const ansi = (name) => readFileSync(join(framesDir, `${name}.ans`), 'utf8');
+
+  // Write a file under /a/ with its content hash in the name, and return its URL.
+  const asset = (base, extension, data) => {
+    const name = `${base}.${fingerprint(data)}.${extension}`;
+    writeFileSync(join(assets, name), data);
+    return `/a/${name}`;
+  };
+
+  const heroGrid = parseAnsi(ansi('hero'), columns, rows);
+  const values = {
+    origin,
+    version: tag,
+    download_base: `https://github.com/ieraasyl/wvd/releases/download/${tag}`,
+    hero_svg: frameToSvg(ansi('hero'), {
+      columns, rows, name: 'hero', title: frame.hero.alt, titleId: 'hero-title',
+    }).replace('<svg ', '<svg class="frame" '),
+    frame_width: columns * CELL_WIDTH + 2 * PADDING,
+    frame_height: rows * CELL_HEIGHT + 2 * PADDING,
+    og_image: asset('og', 'png', ogImage(heroGrid, dist)),
+  };
+  for (const name of ['search', 'extras', 'play-next']) {
+    const key = name.replace('-', '_');
+    values[`frame_${key}`] = asset(`frame-${name}`, 'svg', frameToSvg(ansi(name), { columns, rows, name }));
+    values[`alt_${key}`] = escapeHtml(frame[name].alt);
+  }
+
+  const css = readFileSync(join(here, 'styles.css'), 'utf8');
+  const ratio = `aspect-ratio: ${values.frame_width} / ${values.frame_height}`;
+  if (!css.includes(ratio)) throw new Error(`styles.css must give storyboard images ${ratio}`);
+  const style = minifyCss(css);
+  const script = minifyJs(readFileSync(join(here, 'copy.js'), 'utf8'));
+  const page = (file, extra) =>
+    minifyHtml(fill(readFileSync(file, 'utf8'), { ...values, ...extra }, file)) + '\n';
+  const index = page(join(here, 'template.html'), { style, script });
+  const notFound = page(join(here, 'public', '404.html'), { style });
+
+  // The budget the plan sets for the first round trip.
+  const compressed = brotliCompressSync(index, {
+    params: { [zlib.BROTLI_PARAM_QUALITY]: 11 },
+  }).length;
+  if (compressed > HTML_BUDGET) {
+    throw new Error(`index.html is ${compressed} bytes with brotli, over ${HTML_BUDGET}`);
+  }
+
+  writeFileSync(join(dist, 'index.html'), index);
+  writeFileSync(join(dist, '404.html'), notFound);
+  copyFileSync(join(here, 'public', 'favicon.svg'), join(dist, 'favicon.svg'));
+  writeFileSync(join(dist, 'robots.txt'), fill(readFileSync(join(here, 'public', 'robots.txt'), 'utf8'), values, 'robots.txt'));
+  writeFileSync(
+    join(dist, 'sitemap.xml'),
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${origin}/</loc></url></urlset>\n`,
+  );
+  writeFileSync(
+    join(dist, 'release.json'),
+    JSON.stringify({
+      tag,
+      version: tag.slice(1),
+      downloads: [...PLATFORMS.map((p) => `wvd-${p}.tar.gz`), 'SHA256SUMS'].map(
+        (file) => `${values.download_base}/${file}`,
+      ),
+    }, null, 2) + '\n',
+  );
+
+  // Both pages inline the same stylesheet, so one style hash covers them. Cloudflare applies
+  // _headers rules in file order, so the og rule comes after /* to replace its CORP.
+  const csp = [
+    "default-src 'none'",
+    `script-src ${cspHash(script)}`,
+    `style-src ${cspHash(style)}`,
+    "img-src 'self'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+    "require-trusted-types-for 'script'",
+    "trusted-types 'none'",
+  ].join('; ');
+  writeFileSync(
+    join(dist, '_headers'),
+    [
+      '/*',
+      `  Content-Security-Policy: ${csp}`,
+      '  Strict-Transport-Security: max-age=63072000',
+      '  X-Content-Type-Options: nosniff',
+      '  Referrer-Policy: no-referrer',
+      '  Permissions-Policy: camera=(), microphone=(), geolocation=(), browsing-topics=(), payment=(), usb=()',
+      '  Cross-Origin-Opener-Policy: same-origin',
+      '  Cross-Origin-Resource-Policy: same-origin',
+      '  X-Frame-Options: DENY',
+      '',
+      '/a/og.*',
+      '  ! Cross-Origin-Resource-Policy',
+      '  Cross-Origin-Resource-Policy: cross-origin',
+      '',
+      '/a/*',
+      '  Cache-Control: public, max-age=31536000, immutable',
+      '',
+    ].join('\n'),
+  );
+
+  console.log(`build: ${tag} for ${origin}`);
+  console.log(`build: index.html ${index.length} bytes, ${compressed} with brotli`);
+  console.log(`build: og image ${values.og_image}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
