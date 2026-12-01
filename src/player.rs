@@ -172,7 +172,7 @@ pub fn play(media: &Media, previous: &Progress, config: &Config, store: &Store) 
     }
     if !eof
         && !INTERRUPTED.load(Ordering::Relaxed)
-        && let Some(status) = exit_status(&mut player)?
+        && let Some(status) = exit_status(&mut player, socket)?
         && !status.success()
     {
         bail!("mpv exited with {status}: {}", read_log(&log_path));
@@ -184,17 +184,20 @@ pub fn play(media: &Media, previous: &Progress, config: &Config, store: &Store) 
 ///
 /// A file that fails to open can end before wvd subscribes to events, and mpv closes the socket a
 /// moment before it exits, so the exit status may be the only sign of the failure.
-fn exit_status(player: &mut std::process::Child) -> Result<Option<std::process::ExitStatus>> {
+fn exit_status(
+    player: &mut std::process::Child,
+    socket: UnixStream,
+) -> Result<Option<std::process::ExitStatus>> {
     let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        if let Some(status) = player.try_wait()? {
-            return Ok(Some(status));
-        }
-        if Instant::now() >= deadline || INTERRUPTED.load(Ordering::Relaxed) {
-            return Ok(None);
-        }
+    let mut status = player.try_wait()?;
+    // Nothing more is read, so close the connection before waiting. A player may wait for that
+    // before it exits.
+    drop(socket);
+    while status.is_none() && Instant::now() < deadline && !INTERRUPTED.load(Ordering::Relaxed) {
         thread::sleep(Duration::from_millis(30));
+        status = player.try_wait()?;
     }
+    Ok(status)
 }
 
 fn save(
@@ -369,24 +372,24 @@ mod tests {
     #[test]
     fn reports_a_failure_that_ends_before_events_arrive() {
         // Like mpv when a file cannot be opened before wvd subscribes: the IPC socket closes
-        // without an end-file event, and the process exits with an error a moment later.
+        // without an end-file event, and the process exits with an error a moment later. The
+        // player is this test binary running `fake_player`, so no other program is needed.
         let dir = tempfile::tempdir().unwrap();
         let player = dir.path().join("failing-player");
+        std::os::unix::fs::symlink(
+            std::env::current_exe().unwrap(),
+            dir.path().join("test-binary"),
+        )
+        .unwrap();
         std::fs::write(
             &player,
-            "#!/usr/bin/env python3\n\
-             import socket, sys, time\n\
-             path = next(a.split('=', 1)[1] for a in sys.argv if a.startswith('--input-ipc-server='))\n\
-             server = socket.socket(socket.AF_UNIX)\n\
-             server.bind(path)\n\
-             server.listen(1)\n\
-             client, _ = server.accept()\n\
-             commands = client.makefile()\n\
-             commands.readline()\n\
-             commands.readline()\n\
-             client.close()\n\
-             time.sleep(0.5)\n\
-             sys.exit(2)\n",
+            r#"#!/bin/sh
+case "$1" in
+    --input-ipc-server=*) export WVD_TEST_FAKE_MPV_SOCKET="${1#*=}" ;;
+    *) exit 64 ;;
+esac
+exec "${0%/*}/test-binary" --exact --ignored --nocapture player::tests::fake_player
+"#,
         )
         .unwrap();
         std::fs::set_permissions(&player, Permissions::from_mode(0o700)).unwrap();
@@ -397,8 +400,50 @@ mod tests {
         let store = Store::open(&dir.path().join("history.sqlite3")).unwrap();
         let media = crate::library::parse(dir.path().join("missing.mkv"), None);
         let error = play(&media, &Progress::default(), &config, &store).unwrap_err();
-        assert!(error.to_string().contains("exited with"), "{error:#}");
+        assert!(
+            error
+                .to_string()
+                .starts_with("mpv exited with exit status: 2:"),
+            "{error:#}"
+        );
         assert!(store.all().unwrap().is_empty());
+    }
+
+    /// A player that accepts wvd's subscriptions, closes its side of IPC, and exits with status 2
+    /// only once wvd has closed its side, so the exit always comes after wvd first checks for it.
+    #[test]
+    #[ignore = "run as the player by reports_a_failure_that_ends_before_events_arrive"]
+    fn fake_player() {
+        use std::{
+            io::{BufRead, BufReader},
+            os::unix::net::UnixListener,
+        };
+
+        let Some(path) = std::env::var_os("WVD_TEST_FAKE_MPV_SOCKET") else {
+            return;
+        };
+        let listener = UnixListener::bind(path).unwrap();
+        let (client, _) = listener.accept().unwrap();
+        client
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .unwrap();
+        let mut commands = BufReader::new(client);
+        for (id, property) in [(1, "time-pos"), (2, "duration")] {
+            let mut line = String::new();
+            commands.read_line(&mut line).unwrap();
+            assert!(line.ends_with('\n'));
+            assert_eq!(
+                serde_json::from_str::<Value>(&line).unwrap(),
+                json!({"command": ["observe_property", id, property]})
+            );
+        }
+        // Send EOF while keeping the process alive until wvd closes its side of IPC.
+        commands
+            .get_ref()
+            .shutdown(std::net::Shutdown::Write)
+            .unwrap();
+        assert!(commands.fill_buf().unwrap().is_empty());
+        std::process::exit(2);
     }
 
     #[test]
