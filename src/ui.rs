@@ -629,12 +629,13 @@ fn empty_library_hint(roots: &[PathBuf]) -> String {
     format!("No videos found in {folders}. Add videos there or use --root <directory>.")
 }
 
-/// The first scan warning, and how many more `wvd list` would print.
+/// The first scan warning, and how many `wvd list` would print. The count comes first, so a long
+/// path cannot push it off a narrow status line.
 fn warnings_summary(warnings: &[String]) -> String {
     match warnings {
         [] => String::new(),
         [only] => only.clone(),
-        [first, rest @ ..] => format!("{first} (and {} more, see `wvd list`)", rest.len()),
+        [first, ..] => format!("{} scan warnings, see `wvd list`. {first}", warnings.len()),
     }
 }
 
@@ -881,16 +882,17 @@ mod tests {
     #[test]
     fn empty_library_names_scanned_folders_and_counts_warnings() {
         let home = directories::BaseDirs::new().unwrap().home_dir().to_owned();
+        let long = format!("/Volumes/Media/{}", "Very long folder name/".repeat(4));
         let library = Library {
             roots: vec![home.join("Movies"), PathBuf::from("/Volumes/Media")],
             warnings: vec![
-                "Not a directory: /Volumes/Media".to_owned(),
+                format!("Not a directory: {long}"),
                 "Not a directory: /Volumes/Other".to_owned(),
             ],
             ..Library::default()
         };
         let mut browser = Browser::new(String::new());
-        let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();
+        let mut terminal = Terminal::new(TestBackend::new(80, 30)).unwrap();
         terminal
             .draw(|frame| browser.draw(frame, &library, &HashMap::new()))
             .unwrap();
@@ -906,7 +908,7 @@ mod tests {
             "{screen}"
         );
         assert!(
-            screen.contains("Not a directory: /Volumes/Media (and 1 more, see `wvd list`)"),
+            screen.contains("2 scan warnings, see `wvd list`. Not a directory: /Volumes/Media/"),
             "{screen}"
         );
         assert_eq!(
