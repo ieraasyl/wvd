@@ -1,0 +1,113 @@
+name: crates.io
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/crates.yml
+      - Cargo.toml
+      - Cargo.lock
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag, such as v0.4.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: '1.100.0'
+      - name: Package the crate without publishing it
+        run: |
+          cargo package --list --locked
+          cargo publish --dry-run --locked
+
+  publish:
+    if: >-
+      (github.event_name == 'release' && !github.event.release.prerelease)
+      || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    # The environment only admits main and release tags, so unreviewed branches never publish.
+    environment: crates
+    concurrency:
+      group: crates-publish
+      cancel-in-progress: false
+      # Keep every waiting publish instead of only the newest one.
+      queue: max
+    permissions:
+      contents: read
+      # Trusted publishing exchanges the job's OIDC token for a short-lived crates.io token.
+      id-token: write
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - name: Check the tag
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Release tags look like v1.2.3, not $TAG"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: refs/tags/${{ env.TAG }}
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: '1.100.0'
+      - name: Check the version and whether it is already published
+        id: version
+        run: |
+          version=$(cargo metadata --no-deps --locked --format-version 1 \
+            | jq -r '.packages[] | select(.name == "wvd") | .version')
+          if [[ "v$version" != "$TAG" ]]; then
+            echo "Cargo.toml at $TAG has version $version, which does not match the tag."
+            exit 1
+          fi
+          # Re-running a publish that already succeeded should pass without publishing again.
+          status=$(curl -sS -o /dev/null -w '%{http_code}' \
+            -A 'wvd-release (https://github.com/ieraasyl/wvd)' \
+            "https://crates.io/api/v1/crates/wvd/$version")
+          case "$status" in
+            200)
+              echo "crates.io already has wvd $version."
+              printf 'published=true\n' >> "$GITHUB_OUTPUT"
+              ;;
+            404) printf 'published=false\n' >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "crates.io answered HTTP $status when asked about wvd $version."
+              exit 1
+              ;;
+          esac
+      - name: Check the release
+        if: steps.version.outputs.published == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          state=$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '"\(.draft) \(.prerelease) \(.immutable)"')
+          # crates.io versions can never be replaced, so only publish releases that are final.
+          if [[ "$state" != "false false true" ]]; then
+            echo "$TAG must be a published, immutable release, not a draft or prerelease."
+            exit 1
+          fi
+      - name: Get a crates.io token
+        if: steps.version.outputs.published == 'false'
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - name: Publish to crates.io
+        if: steps.version.outputs.published == 'false'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked
