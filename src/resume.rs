@@ -122,10 +122,7 @@ mod tests {
             "Movie.mkv",
         ]
         .map(|name| crate::library::parse(PathBuf::from(name), None));
-        let mut library = Library {
-            groups: Default::default(),
-            warnings: vec![],
-        };
+        let mut library = Library::default();
         for media in [
             &first,
             &second,

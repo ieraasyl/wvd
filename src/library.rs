@@ -42,16 +42,19 @@ impl Media {
     }
 }
 
+#[derive(Default)]
 pub struct Library {
     pub groups: BTreeMap<String, Vec<Media>>,
     pub warnings: Vec<String>,
+    /// The folders that were scanned, as configured or given with `--root`.
+    pub roots: Vec<PathBuf>,
 }
 
 impl Library {
     pub fn scan(config: &Config) -> Self {
         let mut library = Self {
-            groups: BTreeMap::new(),
-            warnings: Vec::new(),
+            roots: config.media_dirs.clone(),
+            ..Self::default()
         };
         let mut seen = std::collections::HashSet::new();
         for root in &config.media_dirs {

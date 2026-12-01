@@ -533,9 +533,9 @@ impl Browser {
         if self.groups.is_empty() {
             frame.render_widget(
                 Paragraph::new(if library.groups.is_empty() {
-                    "No videos found. Add files to ~/Movies or use --root <directory>."
+                    empty_library_hint(&library.roots)
                 } else {
-                    "No matching titles. Press / to edit your search."
+                    "No matching titles. Press / to edit your search.".to_owned()
                 })
                 .wrap(Wrap { trim: true })
                 .block(Block::bordered()),
@@ -547,15 +547,15 @@ impl Browser {
             .map(|m| m.path.display().to_string())
             .unwrap_or_default();
         let warning = if self.notice.is_empty() {
-            library.warnings.first().map_or("", String::as_str)
+            warnings_summary(&library.warnings)
         } else {
-            &self.notice
+            self.notice.clone()
         };
         frame.render_widget(
             Paragraph::new(vec![
                 Line::from(detail),
                 Line::from(Span::styled(
-                    self.feedback.as_deref().unwrap_or(warning),
+                    self.feedback.as_deref().unwrap_or(&warning),
                     Style::default().fg(Color::Yellow),
                 )),
             ])
@@ -602,6 +602,42 @@ pub fn restored_message(result: Result<usize>) -> Option<String> {
     }
 }
 
+/// Tell the user where wvd looked for videos, since that may not be the default folder.
+fn empty_library_hint(roots: &[PathBuf]) -> String {
+    let home = directories::BaseDirs::new().map(|dirs| dirs.home_dir().to_owned());
+    let mut roots: Vec<_> = roots
+        .iter()
+        .map(|root| {
+            match home
+                .as_deref()
+                .and_then(|home| root.strip_prefix(home).ok())
+            {
+                Some(relative) if relative.as_os_str().is_empty() => "~".to_owned(),
+                Some(relative) => format!("~/{}", relative.display()),
+                None => root.display().to_string(),
+            }
+        })
+        .collect();
+    let Some(last) = roots.pop() else {
+        return "No videos found. Use --root <directory> to choose a media folder.".to_owned();
+    };
+    let folders = if roots.is_empty() {
+        last
+    } else {
+        format!("{} or {last}", roots.join(", "))
+    };
+    format!("No videos found in {folders}. Add videos there or use --root <directory>.")
+}
+
+/// The first scan warning, and how many more `wvd list` would print.
+fn warnings_summary(warnings: &[String]) -> String {
+    match warnings {
+        [] => String::new(),
+        [only] => only.clone(),
+        [first, rest @ ..] => format!("{first} (and {} more, see `wvd list`)", rest.len()),
+    }
+}
+
 fn pane(title: &str, focused: bool) -> Block<'_> {
     Block::default()
         .borders(Borders::ALL)
@@ -639,10 +675,7 @@ mod tests {
     #[test]
     fn renders_empty_and_small_terminals() {
         let mut browser = Browser::new(String::new());
-        let library = Library {
-            groups: Default::default(),
-            warnings: vec![],
-        };
+        let library = Library::default();
         for (width, height) in [(100, 30), (20, 5), (1, 1)] {
             let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
             terminal
@@ -666,7 +699,7 @@ mod tests {
         }));
         let library = Library {
             groups,
-            warnings: vec![],
+            ..Library::default()
         };
         let mut browser = Browser::new("shw".to_owned());
         browser.refresh(&library, &HashMap::new());
@@ -706,7 +739,7 @@ mod tests {
                 (next_season.group(), vec![next_season.clone()]),
             ]
             .into(),
-            warnings: vec![],
+            ..Library::default()
         };
         let dir = tempfile::tempdir().unwrap();
         let mut store = Store::open(&dir.path().join("history.sqlite3")).unwrap();
@@ -767,7 +800,7 @@ mod tests {
         items.insert(2, extra.clone());
         let library = Library {
             groups: [("Show".to_owned(), items)].into(),
-            warnings: vec![],
+            ..Library::default()
         };
         let watched = Progress {
             watched: true,
@@ -831,7 +864,7 @@ mod tests {
         )]);
         let library = Library {
             groups: [("Show".to_owned(), vec![episode])].into(),
-            warnings: vec![],
+            ..Library::default()
         };
         let mut browser = Browser::new(String::new());
         browser.refresh(&library, &history);
@@ -842,6 +875,43 @@ mod tests {
         assert_eq!(
             browser.feedback.as_deref(),
             Some("No unwatched videos in this list")
+        );
+    }
+
+    #[test]
+    fn empty_library_names_scanned_folders_and_counts_warnings() {
+        let home = directories::BaseDirs::new().unwrap().home_dir().to_owned();
+        let library = Library {
+            roots: vec![home.join("Movies"), PathBuf::from("/Volumes/Media")],
+            warnings: vec![
+                "Not a directory: /Volumes/Media".to_owned(),
+                "Not a directory: /Volumes/Other".to_owned(),
+            ],
+            ..Library::default()
+        };
+        let mut browser = Browser::new(String::new());
+        let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();
+        terminal
+            .draw(|frame| browser.draw(frame, &library, &HashMap::new()))
+            .unwrap();
+        let screen: String = terminal
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|cell| cell.symbol())
+            .collect();
+        assert!(
+            screen.contains("No videos found in ~/Movies or /Volumes/Media."),
+            "{screen}"
+        );
+        assert!(
+            screen.contains("Not a directory: /Volumes/Media (and 1 more, see `wvd list`)"),
+            "{screen}"
+        );
+        assert_eq!(
+            empty_library_hint(&[]),
+            "No videos found. Use --root <directory> to choose a media folder."
         );
     }
 }
