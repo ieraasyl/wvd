@@ -1,0 +1,13 @@
+{
+  "assets": [
+    { "name": "SHA256SUMS" },
+    { "name": "wvd-linux-arm64.tar.gz" },
+    { "name": "wvd-linux-x86_64.tar.gz" },
+    { "name": "wvd-macos-arm64.tar.gz" },
+    { "name": "wvd-macos-x86_64.tar.gz" }
+  ],
+  "draft": false,
+  "immutable": false,
+  "prerelease": false,
+  "tag_name": "v0.4.0"
+}
