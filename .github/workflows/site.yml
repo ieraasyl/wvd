@@ -8,8 +8,8 @@ name: Site
 # after the Homebrew formula for a release is published and verified, on pushes to main
 # that change the site, and by hand.
 #
-# Every week, production is checked again with no deploy, and must be on the latest
-# published release.
+# Every week, and on a manual run with check_only, production is checked again with no
+# deploy, and must be on the latest published release.
 #
 # The paths are every file the page's copy cites or its demo depends on, so a change that
 # breaks a claim or a captured screen fails here.
@@ -39,6 +39,11 @@ on:
   schedule:
     - cron: '23 7 * * 1'
   workflow_dispatch:
+    inputs:
+      check_only:
+        description: Only check production, without building or deploying
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -55,6 +60,7 @@ jobs:
     # and not a failure.
     if: >-
       github.event_name != 'schedule'
+      && !(github.event_name == 'workflow_dispatch' && inputs.check_only)
       && (github.event_name != 'workflow_run'
         || (github.event.workflow_run.conclusion == 'success'
           && github.event.workflow_run.event != 'pull_request'))
@@ -192,6 +198,8 @@ jobs:
         if: always()
         with:
           name: site
+          # Re-running the job uploads again in the same run.
+          overwrite: true
           path: |
             site/dist
             site/screenshots
@@ -201,13 +209,15 @@ jobs:
           include-hidden-files: true
           retention-days: 14
 
-      # The deploy job ships these exact files and checks production against them, and so
-      # does the weekly check, for as long as the artifact is kept.
+      # The deploy job ships these exact files and checks production against them. The
+      # weekly check finds them again through the run ID in release.json, for as long as
+      # the artifact is kept.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name != 'pull_request'
         with:
           name: dist
           path: site/dist
+          overwrite: true
           if-no-files-found: error
           retention-days: 90
 
@@ -355,7 +365,9 @@ jobs:
 
   weekly:
     name: Weekly production checks
-    if: github.event_name == 'schedule'
+    if: >-
+      github.event_name == 'schedule'
+      || (github.event_name == 'workflow_dispatch' && inputs.check_only)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -386,22 +398,23 @@ jobs:
           node scripts/release.mjs resolve
           node scripts/release.mjs current "$RELEASE_TAG"
 
-      # The newest dist artifact from a successful run on main is what production serves.
+      # The live release.json names the run that built it, which also holds after a
+      # rollback or a deploy whose only failure was Lighthouse.
       - name: Download the deployed build
         id: dist
         if: ${{ !cancelled() }}
         run: |
-          runs=$(gh api "repos/$GH_REPO/actions/artifacts?name=dist&per_page=100" \
-            --jq '.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "main") | .workflow_run.id')
-          for run in $runs; do
-            if [[ $(gh run view "$run" --json conclusion --jq .conclusion) == success ]]; then
-              gh run download "$run" --name dist --dir site/dist
-              echo "Checking against the build from run $run."
-              exit 0
-            fi
-          done
-          echo "No deployed build is kept any more (artifacts last 90 days). Run the Site workflow on main to redeploy." >&2
-          exit 1
+          run=$(curl -fsS "$SITE_ORIGIN/release.json" | jq -r '.run // empty')
+          if [[ ! $run =~ ^[0-9]+$ ]]; then
+            echo "Production's release.json names no build run, so it predates run IDs. Run the Site workflow on main to redeploy." >&2
+            exit 1
+          fi
+          if ! gh run download "$run" --name dist --dir site/dist; then
+            echo "The build from run $run is no longer kept (artifacts last 90 days). Run the Site workflow on main to redeploy." >&2
+            exit 1
+          fi
+          [[ $(jq -r .run site/dist/release.json) == "$run" ]] || { echo "Run $run's build names another run." >&2; exit 1; }
+          echo "Checking against the build from run $run."
 
       - name: Install Chromium
         if: ${{ !cancelled() && steps.dist.outcome == 'success' }}
