@@ -391,12 +391,15 @@ jobs:
           node-version-file: .node-version
           cache: true
 
+      # Sets RELEASE_TAG for the next steps.
+      - name: Find the latest release
+        working-directory: site
+        run: node scripts/release.mjs resolve
+
       # A missed or failed deploy that nobody noticed.
       - name: Production has the latest release
         working-directory: site
-        run: |
-          node scripts/release.mjs resolve
-          node scripts/release.mjs current "$RELEASE_TAG"
+        run: node scripts/release.mjs current "$RELEASE_TAG"
 
       # The live release.json names the run that built it, which also holds after a
       # rollback or a deploy whose only failure was Lighthouse.
