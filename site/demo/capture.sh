@@ -35,12 +35,13 @@ read -r columns rows < <(node -e '
     console.log(f.columns, f.rows);
 ' "$here/frames.json")
 
-# A fresh home, so no earlier history or config leaks into the frames.
+# A fresh home, so no earlier history or config leaks into the frames. Only the contents are
+# removed, so the home may be a directory CI created in a root-owned parent such as /home.
 if [[ -e $demo_home ]]; then
     if [[ -n $(ls -A "$demo_home") && ! -e $demo_home/$marker ]]; then
         die "$demo_home is not empty and was not made by this script; refusing to wipe it"
     fi
-    rm -rf "$demo_home"
+    find "$demo_home" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 fi
 mkdir -p "$demo_home"
 touch "$demo_home/$marker"
