@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="text-scale" content="scale" />
     <title data-claim="C1">
       wvd: browse and resume your local movies and shows in the terminal
     </title>
@@ -71,6 +72,7 @@
       <figure class="hero-frame">
         <img
           class="frame"
+          data-inline
           src="./frames/hero.svg"
           alt="wvd running in a terminal. The Library pane lists Continue watching first, then Hoshizora Relay, Lantern Harbor season 1 and season 2, Paper Moonlight and The Quiet Orbit, each with how many of its videos are watched. Continue watching is selected and shows three items: Lantern Harbor season 1 episode 4, resume at 12:04 of 23:40; The Quiet Orbit, resume at 1:02:10 of 1:47:00; and Hoshizora Relay episode 6, up next."
           width="904"
@@ -188,8 +190,8 @@
         for bash, zsh and fish.
       </p>
 
-      <h3>Download (%VITE_VERSION%)</h3>
-      <table data-claim="C6 C11">
+      <h3 id="download">Download (%VITE_VERSION%)</h3>
+      <table aria-labelledby="download" data-claim="C6 C11">
         <thead>
           <tr>
             <th scope="col">Computer</th>

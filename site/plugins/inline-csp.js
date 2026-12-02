@@ -1,5 +1,7 @@
 // Inline the built CSS and JS into every page, so the Content-Security-Policy can pin their
-// exact bytes with two SHA-256 hashes, and write those hashes into _headers.
+// exact bytes with two SHA-256 hashes, and write those hashes into _headers. Also inline any
+// <img data-inline> SVG, such as the hero frame, so it paints with the HTML and needs no
+// request of its own.
 //
 // Runs on the finished bundle in memory, after Vite has written the HTML. It fails the build
 // whenever inline code could not work or one pair of hashes could not cover every page.
@@ -29,6 +31,31 @@ export default function inlineCsp({ template = "headers.template" } = {}) {
         }
         const script = chunk.code;
         let style;
+        const inlined = new Set();
+        // <img data-inline src="/assets/name-hash.svg" alt="..."> becomes the SVG itself,
+        // named by its alt text as a <title>.
+        const inlineSvg = (tag) => {
+          const attr = (name) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
+          const src = attr("src")?.replace(/^\//, "");
+          const alt = attr("alt");
+          if (!src?.endsWith(".svg") || !bundle[src] || !alt) {
+            this.error(`an <img data-inline> needs an SVG src and alt text: ${tag}`);
+          }
+          inlined.add(src);
+          const id = `${src
+            .split("/")
+            .pop()
+            .replace(/-[^-]+\.svg$/, "")}-title`;
+          const className = attr("class");
+          return Buffer.from(bundle[src].source)
+            .toString()
+            .replace(
+              /^<svg\b([^>]*)>/,
+              (_, rest) =>
+                `<svg${className ? ` class="${className}"` : ""}${rest} role="img" aria-labelledby="${id}">` +
+                `<title id="${id}">${alt}</title>`,
+            );
+        };
         for (const page of pages) {
           let html = String(page.source);
           const links = [
@@ -52,6 +79,7 @@ export default function inlineCsp({ template = "headers.template" } = {}) {
             .replace(links[0][0], "")
             .replace(tag, "")
             .replace(/ data-claim="[^"]*"/g, "")
+            .replace(/<img\b[^>]*\sdata-inline\b[^>]*>/g, inlineSvg)
             .replace("</head>", () => `<style>${css}</style>\n</head>`)
             .replace("</body>", () => `<script type="module">${script}</script>\n</body>`);
           if (/<link rel="stylesheet"|<script\b[^>]*\bsrc=/.test(html)) {
@@ -64,6 +92,12 @@ export default function inlineCsp({ template = "headers.template" } = {}) {
           }).length;
           if (size > HTML_BUDGET) this.error(`${page.fileName} is ${size} bytes with brotli`);
           page.source = html;
+        }
+        for (const src of inlined) {
+          if (pages.some((page) => String(page.source).includes(`/${src}`))) {
+            this.error(`${src} is inlined but still referenced`);
+          }
+          delete bundle[src];
         }
         for (const file of files) {
           if (file.type === "chunk" || file.fileName.endsWith(".css")) delete bundle[file.fileName];
