@@ -10,6 +10,8 @@
 //   SITE_ORIGIN  https:// origin the site is served from, for canonical and og: URLs
 //   RELEASE_TAG  the release the page describes, such as v1.2.3
 //   FRAMES_DIR   captured frames (default: demo/frames)
+//   GITHUB_RUN_ID  set by GitHub Actions; written to release.json as "run", so the weekly
+//                check can find the build production serves
 //
 // Usage: SITE_ORIGIN=https://... RELEASE_TAG=v1.2.3 pnpm build
 
@@ -336,7 +338,9 @@ function settings() {
     throw new Error("RELEASE_TAG must be set to a release tag such as v1.2.3");
   }
   const frames = resolve(process.env.FRAMES_DIR ?? join(site, "demo", "frames"));
-  return { origin, tag, frames };
+  const run = process.env.GITHUB_RUN_ID;
+  if (run !== undefined && !/^[0-9]+$/.test(run)) throw new Error("GITHUB_RUN_ID is not a number");
+  return { origin, tag, frames, run: run === undefined ? undefined : Number(run) };
 }
 
 /** The 1200x630 share image: wordmark, headline and the hero frame, screenshotted in
@@ -376,7 +380,7 @@ async function ogImage(heroSvg) {
 }
 
 async function main() {
-  const { origin, tag, frames: framesDir } = settings();
+  const { origin, tag, frames: framesDir, run } = settings();
   const demo = JSON.parse(readFileSync(join(site, "demo", "frames.json"), "utf8"));
   const { columns, rows } = demo;
   for (const name of FRAMES) {
@@ -428,6 +432,8 @@ async function main() {
       {
         tag,
         version: tag.slice(1),
+        // Left out of local builds, which no run made.
+        run,
         downloads: [...PLATFORMS.map((p) => `wvd-${p}.tar.gz`), "SHA256SUMS"].map(
           (file) => `${downloadBase}/${file}`,
         ),

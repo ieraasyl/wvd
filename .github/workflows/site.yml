@@ -3,8 +3,13 @@ name: Site
 # Pull requests build and check the homepage. Nothing is deployed: the built site,
 # screenshots and Lighthouse reports are uploaded as an artifact instead.
 #
-# A manual run from main builds the same way from the released binary, then deploys to
-# Cloudflare and checks production, rolling back if production fails a deterministic check.
+# Runs on main build the same way from the released binary, then deploy to Cloudflare and
+# check production, rolling back if production fails a deterministic check. They start
+# after the Homebrew formula for a release is published and verified, on pushes to main
+# that change the site, and by hand.
+#
+# Every week, and on a manual run with check_only, production is checked again with no
+# deploy, and must be on the latest published release.
 #
 # The paths are every file the page's copy cites or its demo depends on, so a change that
 # breaks a claim or a captured screen fails here.
@@ -21,7 +26,24 @@ on:
       - .github/workflows/release.yml
       - .github/workflows/homebrew.yml
       - .github/workflows/crates.yml
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - .github/workflows/site.yml
+  # Not on release: published, so the page never offers a version before its formula is
+  # in the tap.
+  workflow_run:
+    workflows: [Homebrew formula]
+    types: [completed]
+  schedule:
+    - cron: '23 7 * * 1'
   workflow_dispatch:
+    inputs:
+      check_only:
+        description: Only check production, without building or deploying
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,6 +56,14 @@ concurrency:
 jobs:
   check:
     name: Build and check
+    # A Homebrew run counts only when it published a release's formula: not a PR's check,
+    # and not a failure.
+    if: >-
+      github.event_name != 'schedule'
+      && !(github.event_name == 'workflow_dispatch' && inputs.check_only)
+      && (github.event_name != 'workflow_run'
+        || (github.event.workflow_run.conclusion == 'success'
+          && github.event.workflow_run.event != 'pull_request'))
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     outputs:
@@ -44,7 +74,7 @@ jobs:
       DEMO_HOME: /home/demo
     steps:
       - name: Require the site origin for deploys
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'pull_request'
         env:
           ORIGIN_VAR: ${{ vars.SITE_ORIGIN }}
         run: |
@@ -86,7 +116,7 @@ jobs:
 
       # Deploys show the release visitors download.
       - name: Download the released wvd
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -168,6 +198,8 @@ jobs:
         if: always()
         with:
           name: site
+          # Re-running the job uploads again in the same run.
+          overwrite: true
           path: |
             site/dist
             site/screenshots
@@ -177,20 +209,26 @@ jobs:
           include-hidden-files: true
           retention-days: 14
 
-      # The deploy job ships these exact files, and checks production against them.
+      # The deploy job ships these exact files and checks production against them. The
+      # weekly check finds them again through the run ID in release.json, for as long as
+      # the artifact is kept.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'pull_request'
         with:
           name: dist
           path: site/dist
+          overwrite: true
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 90
 
   deploy:
     name: Deploy
     needs: check
-    # Pull requests never deploy. The environment also only admits main.
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    # Only runs on main deploy: never a pull request or the weekly check. The environment
+    # also only admits main. workflow_run always runs on the default branch.
+    if: >-
+      github.ref == 'refs/heads/main'
+      && contains(fromJSON('["push", "workflow_run", "workflow_dispatch"]'), github.event_name)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment:
@@ -318,6 +356,107 @@ jobs:
         if: always()
         with:
           name: production
+          path: |
+            site/test-results
+            site/.lighthouseci
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 14
+
+  weekly:
+    name: Weekly production checks
+    if: >-
+      github.event_name == 'schedule'
+      || (github.event_name == 'workflow_dispatch' && inputs.check_only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # To download the build that was deployed, from the run that deployed it.
+      actions: read
+    env:
+      SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Tags, for Cargo.toml at the release tag.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          working-directory: site
+          node-version-file: .node-version
+          cache: true
+
+      # Sets RELEASE_TAG for the next steps.
+      - name: Find the latest release
+        working-directory: site
+        run: node scripts/release.mjs resolve
+
+      # A missed or failed deploy that nobody noticed.
+      - name: Production has the latest release
+        working-directory: site
+        run: node scripts/release.mjs current "$RELEASE_TAG"
+
+      # The live release.json names the run that built it, which also holds after a
+      # rollback or a deploy whose only failure was Lighthouse.
+      - name: Download the deployed build
+        id: dist
+        if: ${{ !cancelled() }}
+        run: |
+          run=$(curl -fsS "$SITE_ORIGIN/release.json" | jq -r '.run // empty')
+          if [[ ! $run =~ ^[0-9]+$ ]]; then
+            echo "Production's release.json names no build run, so it predates run IDs. Run the Site workflow on main to redeploy." >&2
+            exit 1
+          fi
+          if ! gh run download "$run" --name dist --dir site/dist; then
+            echo "The build from run $run is no longer kept (artifacts last 90 days). Run the Site workflow on main to redeploy." >&2
+            exit 1
+          fi
+          [[ $(jq -r .run site/dist/release.json) == "$run" ]] || { echo "Run $run's build names another run." >&2; exit 1; }
+          echo "Checking against the build from run $run."
+
+      - name: Install Chromium
+        if: ${{ !cancelled() && steps.dist.outcome == 'success' }}
+        working-directory: site
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Production checks
+        if: ${{ !cancelled() && steps.dist.outcome == 'success' }}
+        working-directory: site
+        env:
+          SITE_URL: ${{ env.SITE_ORIGIN }}
+        run: pnpm exec playwright test -c tests/e2e/playwright.config.mjs --project=chromium served.spec.mjs
+
+      - name: Release downloads exist
+        if: ${{ !cancelled() }}
+        run: node site/scripts/check-downloads.mjs "$SITE_ORIGIN/release.json"
+
+      - name: Links, including the site's own
+        if: ${{ !cancelled() && steps.dist.outcome == 'success' }}
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: >-
+            --no-progress
+            --root-dir ${{ github.workspace }}/site/dist
+            'site/dist/**/*.html'
+          jobSummary: false
+
+      - name: Lighthouse
+        if: ${{ !cancelled() }}
+        working-directory: site
+        env:
+          SITE_URL: ${{ env.SITE_ORIGIN }}
+          CHROME_PATH: /usr/bin/google-chrome
+        run: pnpm lighthouse
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: weekly
           path: |
             site/test-results
             site/.lighthouseci

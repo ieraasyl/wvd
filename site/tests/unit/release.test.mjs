@@ -8,6 +8,7 @@ import { site, read } from "../helpers.mjs";
 import {
   ASSETS,
   cargoVersion,
+  checkCurrent,
   checkNotOlder,
   checkRelease,
   compareTags,
@@ -90,5 +91,16 @@ describe("live version", () => {
   test("a version older than production's release.json is refused", () => {
     expect(() => checkNotOlder("v0.5.0", liveTag(200, '{"tag":"v0.5.1"}'))).toThrow(/newer/);
     expect(() => checkNotOlder("v0.9.0", "v0.10.0")).toThrow(/newer/);
+  });
+});
+
+describe("weekly check", () => {
+  test("passes when production has the latest release", () => {
+    expect(() => checkCurrent("v0.5.1", liveTag(200, '{"tag":"v0.5.1"}'))).not.toThrow();
+  });
+
+  test("fails when production is behind, or has nothing deployed", () => {
+    expect(() => checkCurrent("v0.6.0", "v0.5.1")).toThrow(/latest release v0\.6\.0/);
+    expect(() => checkCurrent("v0.5.1", liveTag(404, ""))).toThrow(/nothing deployed/);
   });
 });
