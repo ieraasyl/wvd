@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="text-scale" content="scale" />
+    <title data-claim="C1">
+      wvd: browse and resume your local movies and shows in the terminal
+    </title>
+    <meta
+      name="description"
+      content="A terminal browser for the movies, anime and TV shows on your disk. Search your library, play in mpv and pick up where you left off. macOS and Linux."
+      data-claim="C1 C2 C3 C5"
+    />
+    <link rel="canonical" href="%VITE_SITE_ORIGIN%/" />
+    <meta property="og:title" content="wvd" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="%VITE_SITE_ORIGIN%/" />
+    <meta
+      property="og:description"
+      content="A terminal browser for the movies, anime and TV shows on your disk. Search your library, play in mpv and pick up where you left off. macOS and Linux."
+      data-claim="C1 C2 C3 C5"
+    />
+    <meta property="og:image" content="%VITE_SITE_ORIGIN%%VITE_OG_IMAGE%" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/png" />
+    <meta
+      property="og:image:alt"
+      content="The wvd terminal browser showing a Continue watching list with an episode to resume and the next episode of another show."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header>
+      <a class="wordmark" href="/">wvd</a>
+      <nav aria-label="Site">
+        <ul>
+          <li><a href="#install">Install</a></li>
+          <li><a href="https://github.com/ieraasyl/wvd">GitHub</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Pick up where you left off.</h1>
+      <p class="lede" data-claim="C1 C2 C3 C4">
+        wvd is a terminal browser for the movies, anime and TV shows already on your disk. Search
+        your library, play in mpv, and resume with one command.
+      </p>
+      <div class="cmd hero-cmd" data-claim="C8">
+        <pre><code id="cmd-hero">brew install ieraasyl/tap/wvd</code></pre>
+        <span class="copy"
+          ><button type="button" class="copy-button" command="--copy" commandfor="cmd-hero" hidden>
+            Copy<span class="vh"> Homebrew install command</span></button
+          ><span class="tip" role="status"></span
+        ></span>
+      </div>
+      <p class="note" data-claim="C5 C7">
+        Runs on macOS and Linux only. Needs <a href="https://mpv.io/installation/">mpv</a> to play
+        video. Homebrew installs it on macOS. On Linux, install it with your package manager.
+      </p>
+      <p class="release">
+        Latest release %VITE_VERSION%.
+        <a href="https://github.com/ieraasyl/wvd/releases/tag/%VITE_VERSION%">Release notes</a>
+        <a href="#install">Other ways to install</a>
+      </p>
+
+      <figure class="hero-frame">
+        <img
+          class="frame"
+          data-inline
+          src="./frames/hero.svg"
+          alt="wvd running in a terminal. The Library pane lists Continue watching first, then Hoshizora Relay, Lantern Harbor season 1 and season 2, Paper Moonlight and The Quiet Orbit, each with how many of its videos are watched. Continue watching is selected and shows three items: Lantern Harbor season 1 episode 4, resume at 12:04 of 23:40; The Quiet Orbit, resume at 1:02:10 of 1:47:00; and Hoshizora Relay episode 6, up next."
+          width="904"
+          height="504"
+        />
+        <figcaption>
+          A real wvd screen, captured from the %VITE_VERSION% release in CI. The library is made-up
+          sample files.
+        </figcaption>
+      </figure>
+
+      <h2>Why wvd</h2>
+      <ul class="why">
+        <li data-claim="C16">
+          <strong>Your files, your machine.</strong> wvd makes no network requests and needs no
+          account. Titles, seasons and episodes come from your filenames and folders, not online
+          metadata.
+        </li>
+        <li data-claim="C17">
+          <strong>Reads messy names.</strong> Show.S02E10, Show 2x10 and Show - 03v2 all become
+          episodes, sorted by number, with season information taken from folder names too.
+        </li>
+        <li data-claim="C19">
+          <strong>Continue watching.</strong> For each show you started, wvd lists the episode you
+          are partway through, or the next one after the last you watched, even in a later season.
+          Unfinished movies are listed too.
+        </li>
+        <li data-claim="C20 C21">
+          <strong>Saves as you watch.</strong> Progress is saved every five seconds. A video counts
+          as watched when it ends or passes 95%, and you can change that threshold.
+        </li>
+        <li data-claim="C22">
+          <strong>History follows your files.</strong> Move or rename a video and wvd recognizes it
+          by its size and a fingerprint of its contents, and restores its progress.
+        </li>
+        <li data-claim="C23">
+          <strong>Take your history with you.</strong> Export it to a file and merge it on another
+          computer. When both have the same video, the newer entry wins.
+        </li>
+        <li data-claim="C3 C24">
+          <strong>Plays in mpv.</strong> Your mpv, with its usual controls for seeking, subtitles
+          and audio tracks.
+        </li>
+      </ul>
+
+      <h2>A quick tour</h2>
+      <ol class="storyboard">
+        <li>
+          <figure>
+            <img
+              class="frame"
+              src="./frames/search.svg"
+              alt='wvd with the search "hosh". The Library pane shows only Hoshizora Relay. The Episodes pane lists episodes 1 to 5 as watched, and episode 6 is selected and unwatched. The File pane shows the original filename, Hoshizora Relay - 06 [1080p].mkv.'
+              width="904"
+              height="504"
+              loading="lazy"
+              decoding="async"
+            />
+            <figcaption data-claim="C2 C26">
+              Press / and type a few letters. Fuzzy search narrows the library as you type. Press n
+              to jump to the next unwatched episode.
+            </figcaption>
+          </figure>
+        </li>
+        <li>
+          <figure>
+            <img
+              class="frame"
+              src="./frames/extras.svg"
+              alt="wvd showing the Specials and extras view for Hoshizora Relay, with Hoshizora Relay - 06.5 Recap and Hoshizora Relay NCOP, both unwatched."
+              width="904"
+              height="504"
+              loading="lazy"
+              decoding="async"
+            />
+            <figcaption data-claim="C26 C18">
+              Press e for specials and extras. Decimal episodes like 6.5, OVAs and creditless
+              openings stay out of the episode list.
+            </figcaption>
+          </figure>
+        </li>
+        <li>
+          <figure>
+            <img
+              class="frame"
+              src="./frames/play-next.svg"
+              alt="wvd with a Play next episode? dialog for Lantern Harbor season 1 episode 5. Enter or y plays it; Esc or n returns to the library."
+              width="904"
+              height="504"
+              loading="lazy"
+              decoding="async"
+            />
+            <figcaption data-claim="C25">
+              When an episode plays to the end, mpv closes and wvd offers the next one. It waits for
+              you to confirm.
+            </figcaption>
+          </figure>
+        </li>
+      </ol>
+
+      <h2 id="install">Install</h2>
+
+      <h3>Homebrew (macOS and Linux)</h3>
+      <div class="cmd" data-claim="C8">
+        <pre><code id="cmd-brew">brew install ieraasyl/tap/wvd</code></pre>
+        <span class="copy"
+          ><button type="button" class="copy-button" command="--copy" commandfor="cmd-brew" hidden>
+            Copy<span class="vh"> Homebrew install command</span></button
+          ><span class="tip" role="status"></span
+        ></span>
+      </div>
+      <p data-claim="C7 C9 C10">
+        On macOS this also installs mpv. On Linux, install mpv with your distribution's package
+        manager. Run <code>brew upgrade wvd</code> to update. Homebrew also sets up tab completion
+        for bash, zsh and fish.
+      </p>
+
+      <h3 id="download">Download (%VITE_VERSION%)</h3>
+      <table aria-labelledby="download" data-claim="C6 C11">
+        <thead>
+          <tr>
+            <th scope="col">Computer</th>
+            <th scope="col">Archive</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>macOS, Apple Silicon</td>
+            <td>
+              <a href="%VITE_DOWNLOAD_BASE%/wvd-macos-arm64.tar.gz">wvd-macos-arm64.tar.gz</a>
+            </td>
+          </tr>
+          <tr>
+            <td>macOS, Intel</td>
+            <td>
+              <a href="%VITE_DOWNLOAD_BASE%/wvd-macos-x86_64.tar.gz">wvd-macos-x86_64.tar.gz</a>
+            </td>
+          </tr>
+          <tr>
+            <td>Linux, ARM64</td>
+            <td>
+              <a href="%VITE_DOWNLOAD_BASE%/wvd-linux-arm64.tar.gz">wvd-linux-arm64.tar.gz</a>
+            </td>
+          </tr>
+          <tr>
+            <td>Linux, x86-64</td>
+            <td>
+              <a href="%VITE_DOWNLOAD_BASE%/wvd-linux-x86_64.tar.gz">wvd-linux-x86_64.tar.gz</a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p data-claim="C11 C12">
+        <a href="%VITE_DOWNLOAD_BASE%/SHA256SUMS">SHA256SUMS</a>. Not sure which CPU you have? Run
+        <code>uname -m</code>. Extract the archive, then run:
+      </p>
+      <div class="cmd" data-claim="C13">
+        <pre><code id="cmd-manual">mkdir -p "$HOME/.local/bin"
+install -m 755 wvd "$HOME/.local/bin/wvd"</code></pre>
+        <span class="copy"
+          ><button
+            type="button"
+            class="copy-button"
+            command="--copy"
+            commandfor="cmd-manual"
+            hidden
+          >
+            Copy<span class="vh"> manual install commands</span></button
+          ><span class="tip" role="status"></span
+        ></span>
+      </div>
+      <p data-claim="C14">
+        Install mpv separately. If macOS asks you to approve the downloaded binary, follow
+        <a href="https://support.apple.com/en-us/102445"
+          >Apple's steps for opening apps from an unidentified developer</a
+        >.
+      </p>
+
+      <h3 data-claim="C15">Cargo (Rust 1.100.0 or later)</h3>
+      <div class="cmd" data-claim="C15">
+        <pre><code id="cmd-cargo">cargo install wvd --locked</code></pre>
+        <span class="copy"
+          ><button type="button" class="copy-button" command="--copy" commandfor="cmd-cargo" hidden>
+            Copy<span class="vh"> Cargo install command</span></button
+          ><span class="tip" role="status"></span
+        ></span>
+      </div>
+
+      <h2>Get started</h2>
+      <p data-claim="C27 C4">
+        Run <code>wvd</code> to browse <code>~/Movies</code>, or
+        <code>wvd --root /path/to/media</code> for another folder. Press Enter on a title, then
+        Enter again to play. <code>wvd resume</code> continues where you left off without opening
+        the browser.
+      </p>
+      <p>
+        <a href="https://github.com/ieraasyl/wvd#user-guide">Read the full guide on GitHub</a>:
+        keyboard shortcuts, configuration, title overrides and history backups.
+      </p>
+    </main>
+    <footer>
+      <p data-claim="C28">
+        wvd %VITE_VERSION%. MIT License.
+        <a href="https://github.com/ieraasyl/wvd">Source on GitHub</a>
+      </p>
+      <p>This site sets no cookies, runs no analytics and loads nothing from other sites.</p>
+    </footer>
+    <script type="module" src="./copy.js"></script>
+  </body>
+</html>

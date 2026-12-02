@@ -1,0 +1,69 @@
+{
+  "columns": 88,
+  "rows": 24,
+  "frames": [
+    {
+      "name": "hero",
+      "keys": [],
+      "require": [
+        "Your library",
+        "› Continue watching",
+        "3 ready to play",
+        "Hoshizora Relay",
+        "5/14 watched",
+        "Lantern Harbor",
+        "Season 1 · 3/6 watched",
+        "Season 2 · 0/3 watched",
+        "Paper Moonlight (2021)",
+        "The Quiet Orbit (2019)",
+        "Lantern Harbor · Season 1 · Episode 04",
+        "Resume 12:04 of 23:40",
+        "The Quiet Orbit (2019) · The Quiet Orbit (2019)",
+        "Resume 1:02:10 of 1:47:00",
+        "Hoshizora Relay · Episode 06",
+        "Up next"
+      ],
+      "alt": "wvd running in a terminal. The Library pane lists Continue watching first, then Hoshizora Relay, Lantern Harbor season 1 and season 2, Paper Moonlight and The Quiet Orbit, each with how many of its videos are watched. Continue watching is selected and shows three items: Lantern Harbor season 1 episode 4, resume at 12:04 of 23:40; The Quiet Orbit, resume at 1:02:10 of 1:47:00; and Hoshizora Relay episode 6, up next."
+    },
+    {
+      "name": "search",
+      "keys": ["/", "hosh", "<Enter>", "<Enter>", "n"],
+      "require": [
+        "Search: hosh",
+        "› Hoshizora Relay",
+        "Episode 01",
+        "Episode 05",
+        "Watched",
+        "› Episode 06",
+        "Unwatched",
+        "Hoshizora Relay - 06 [1080p].mkv"
+      ],
+      "alt": "wvd with the search \"hosh\". The Library pane shows only Hoshizora Relay. The Episodes pane lists episodes 1 to 5 as watched, and episode 6 is selected and unwatched. The File pane shows the original filename, Hoshizora Relay - 06 [1080p].mkv."
+    },
+    {
+      "name": "extras",
+      "keys": ["e"],
+      "require": [
+        "Specials & extras",
+        "› Hoshizora Relay - 06.5 Recap",
+        "Hoshizora Relay NCOP",
+        "Unwatched"
+      ],
+      "alt": "wvd showing the Specials and extras view for Hoshizora Relay, with Hoshizora Relay - 06.5 Recap and Hoshizora Relay NCOP, both unwatched."
+    },
+    {
+      "name": "play-next",
+      "mode": "finish",
+      "keys": ["e", "c", "<Enter>"],
+      "require": [
+        "Episodes / movies",
+        "Play next episode?",
+        "Lantern Harbor · Season 1",
+        "Episode 05",
+        "Enter/y: play next",
+        "Esc/n: return to library"
+      ],
+      "alt": "wvd with a Play next episode? dialog for Lantern Harbor season 1 episode 5. Enter or y plays it; Esc or n returns to the library."
+    }
+  ]
+}

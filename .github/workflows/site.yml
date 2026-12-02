@@ -1,0 +1,326 @@
+name: Site
+
+# Pull requests build and check the homepage. Nothing is deployed: the built site,
+# screenshots and Lighthouse reports are uploaded as an artifact instead.
+#
+# A manual run from main builds the same way from the released binary, then deploys to
+# Cloudflare and checks production, rolling back if production fails a deterministic check.
+#
+# The paths are every file the page's copy cites or its demo depends on, so a change that
+# breaks a claim or a captured screen fails here.
+on:
+  pull_request:
+    paths:
+      - site/**
+      - .github/workflows/site.yml
+      - README.md
+      - src/**
+      - Cargo.toml
+      - Cargo.lock
+      - packaging/**
+      - .github/workflows/release.yml
+      - .github/workflows/homebrew.yml
+      - .github/workflows/crates.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run per PR. Manual runs never cancel each other; their deploys queue below.
+  group: site-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Build and check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    env:
+      # Until the repository variable exists, PRs build for the workers.dev address.
+      SITE_ORIGIN: ${{ vars.SITE_ORIGIN || 'https://wvd.ieraasyl.workers.dev' }}
+      DEMO_HOME: /home/demo
+    steps:
+      - name: Require the site origin for deploys
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ORIGIN_VAR: ${{ vars.SITE_ORIGIN }}
+        run: |
+          [[ -n $ORIGIN_VAR ]] || { echo "Set the SITE_ORIGIN repository variable before deploying." >&2; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Tags, for Cargo.toml at the release tag, and the base branch, for the claims summary.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          working-directory: site
+          # Relative to working-directory.
+          node-version-file: .node-version
+          cache: true
+
+      # Also refuses a release older than the one live at SITE_ORIGIN.
+      - name: Resolve the release
+        id: release
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/release.mjs resolve --live
+
+      # PRs capture the demo from their own source, so UI changes show up in the frames.
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        if: github.event_name == 'pull_request'
+        with:
+          toolchain: '1.100.0'
+
+      - name: Build wvd
+        if: github.event_name == 'pull_request'
+        run: |
+          cargo build --release --locked
+          echo "WVD=$PWD/target/release/wvd" >> "$GITHUB_ENV"
+
+      # Deploys show the release visitors download.
+      - name: Download the released wvd
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir="$RUNNER_TEMP/wvd"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$dir" \
+            --pattern wvd-linux-x86_64.tar.gz --pattern SHA256SUMS
+          (cd "$dir" && sha256sum --check --ignore-missing SHA256SUMS && tar -xzf wvd-linux-x86_64.tar.gz)
+          echo "WVD=$dir/wvd-linux-x86_64/wvd" >> "$GITHUB_ENV"
+
+      - name: Install demo and font packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tmux mpv ffmpeg fonts-dejavu-core
+
+      - name: Capture demo frames
+        timeout-minutes: 5
+        run: |
+          sudo install -d -o "$(id -u)" -g "$(id -g)" "$DEMO_HOME"
+          site/demo/capture.sh
+
+      - name: Install browsers
+        working-directory: site
+        run: pnpm exec playwright install --with-deps chromium webkit firefox
+
+      - name: Build
+        working-directory: site
+        run: pnpm build
+
+      - name: Lint and format
+        working-directory: site
+        run: pnpm check
+
+      - name: File checks
+        working-directory: site
+        run: pnpm test
+
+      - name: Package for Cloudflare (dry run)
+        working-directory: site
+        run: pnpm exec wrangler deploy --dry-run
+
+      - name: Browser checks
+        working-directory: site
+        run: pnpm test:e2e
+
+      - name: Internal links and fragments
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: >-
+            --offline --include-fragments --no-progress
+            --root-dir ${{ github.workspace }}/site/dist
+            'site/dist/**/*.html'
+          jobSummary: false
+
+      # The site's own URLs are checked after a deploy.
+      - name: External links
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: >-
+            --no-progress
+            --root-dir ${{ github.workspace }}/site/dist
+            --exclude '^${{ env.SITE_ORIGIN }}'
+            'site/dist/**/*.html'
+          jobSummary: false
+
+      - name: Release downloads exist
+        run: node site/scripts/check-downloads.mjs site/dist/release.json
+
+      - name: Lighthouse
+        working-directory: site
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: pnpm lighthouse
+
+      - name: Claims to reread
+        if: always() && github.event_name == 'pull_request'
+        run: node site/scripts/claims-summary.mjs "origin/$GITHUB_BASE_REF" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: site
+          path: |
+            site/dist
+            site/screenshots
+            site/test-results
+            site/.lighthouseci
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 14
+
+      # The deploy job ships these exact files, and checks production against them.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: dist
+          path: site/dist
+          if-no-files-found: error
+          retention-days: 14
+
+  deploy:
+    name: Deploy
+    needs: check
+    # Pull requests never deploy. The environment also only admits main.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: site
+      url: ${{ vars.SITE_ORIGIN }}
+    concurrency:
+      group: site-deploy
+      cancel-in-progress: false
+      # Keep every waiting deploy instead of only the newest one.
+      queue: max
+    env:
+      SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
+      RELEASE_TAG: ${{ needs.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          working-directory: site
+          node-version-file: .node-version
+          cache: true
+
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          name: dist
+          path: site/dist
+
+      - name: Install Chromium
+        working-directory: site
+        run: pnpm exec playwright install --with-deps chromium
+
+      # Checked again here, since another deploy may have finished while this one queued.
+      - name: Refuse to replace a newer version
+        id: guard
+        working-directory: site
+        run: node scripts/release.mjs guard "$RELEASE_TAG"
+
+      - name: Note the version to roll back to
+        id: previous
+        working-directory: site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          LIVE: ${{ steps.guard.outputs.live }}
+        run: |
+          if status=$(pnpm exec wrangler deployments status --json 2> "$RUNNER_TEMP/status.err"); then
+            id=$(jq -r '[.versions[] | select(.percentage == 100)][0].version_id // empty' <<< "$status")
+          elif [[ -z $LIVE ]]; then
+            # The first deploy has nothing to roll back to.
+            id=
+          else
+            cat "$RUNNER_TEMP/status.err" >&2
+            exit 1
+          fi
+          if [[ -n $LIVE && -z $id ]]; then
+            echo "The site has $LIVE, but no version serves all traffic, so there is nothing safe to roll back to." >&2
+            exit 1
+          fi
+          echo "version=$id" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy
+        id: deploy
+        working-directory: site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec wrangler deploy --message "Site for $RELEASE_TAG from ${GITHUB_SHA::12}"
+
+      - name: Production serves the new version
+        id: live
+        working-directory: site
+        run: node scripts/release.mjs wait "$RELEASE_TAG"
+
+      # Headers, byte-for-byte HTML, CSP, third parties, cookies and the 404 page, against
+      # what Cloudflare actually serves.
+      - name: Production checks
+        id: production
+        working-directory: site
+        env:
+          SITE_URL: ${{ env.SITE_ORIGIN }}
+        run: pnpm exec playwright test -c tests/e2e/playwright.config.mjs --project=chromium served.spec.mjs
+
+      - name: Roll back
+        if: >-
+          failure() && steps.deploy.outcome == 'success'
+          && (steps.live.outcome == 'failure' || steps.production.outcome == 'failure')
+        working-directory: site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PREVIOUS: ${{ steps.previous.outputs.version }}
+          LIVE: ${{ steps.guard.outputs.live }}
+        run: |
+          if [[ -z $PREVIOUS ]]; then
+            echo "This was the first deploy, so there is no earlier version to roll back to." >&2
+            exit 1
+          fi
+          pnpm exec wrangler rollback "$PREVIOUS" --message "Production checks failed for $RELEASE_TAG"
+          if [[ -n $LIVE ]]; then node scripts/release.mjs wait "$LIVE"; fi
+
+      # These fail the job but don't roll back: the previous version links the same places,
+      # and lab metrics vary between runs.
+      - name: Release downloads exist
+        run: node site/scripts/check-downloads.mjs "$SITE_ORIGIN/release.json"
+
+      - name: Links, including the site's own
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: >-
+            --no-progress
+            --root-dir ${{ github.workspace }}/site/dist
+            'site/dist/**/*.html'
+          jobSummary: false
+
+      - name: Lighthouse
+        working-directory: site
+        env:
+          SITE_URL: ${{ env.SITE_ORIGIN }}
+          CHROME_PATH: /usr/bin/google-chrome
+        run: pnpm lighthouse
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: production
+          path: |
+            site/test-results
+            site/.lighthouseci
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 14

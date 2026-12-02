@@ -6,6 +6,7 @@ rust-version = "1.100.0"
 description = "Browse and resume your local media library from the terminal"
 license = "MIT"
 repository = "https://github.com/ieraasyl/wvd"
+exclude = ["/site"]
 
 [[bin]]
 name = "wvd"
