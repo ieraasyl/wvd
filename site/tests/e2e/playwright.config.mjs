@@ -18,8 +18,16 @@ export default defineConfig({
   },
   projects: [
     { name: "chromium", use: { browserName: "chromium" } },
-    { name: "webkit", use: { browserName: "webkit" }, testMatch: "page.spec.mjs" },
-    { name: "firefox", use: { browserName: "firefox" }, testMatch: "page.spec.mjs" },
+    {
+      name: "webkit",
+      use: { browserName: "webkit" },
+      testMatch: ["page.spec.mjs", "screenshots.spec.mjs"],
+    },
+    {
+      name: "firefox",
+      use: { browserName: "firefox" },
+      testMatch: ["page.spec.mjs", "screenshots.spec.mjs"],
+    },
   ],
   webServer: local
     ? {

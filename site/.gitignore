@@ -11,4 +11,5 @@
 /.wrangler/
 /test-results/
 /playwright-report/
+/screenshots/
 /.lighthouseci/

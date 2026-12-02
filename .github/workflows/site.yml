@@ -1,0 +1,155 @@
+name: Site
+
+# Builds and checks the homepage on pull requests. Nothing is deployed: the built site,
+# screenshots and Lighthouse reports are uploaded as an artifact instead.
+#
+# The paths are every file the page's copy cites or its demo depends on, so a change that
+# breaks a claim or a captured screen fails here.
+on:
+  pull_request:
+    paths:
+      - site/**
+      - .github/workflows/site.yml
+      - README.md
+      - src/**
+      - Cargo.toml
+      - Cargo.lock
+      - packaging/**
+      - .github/workflows/release.yml
+      - .github/workflows/homebrew.yml
+      - .github/workflows/crates.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Build and check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      # Until the repository variable exists, PRs build for the workers.dev address.
+      SITE_ORIGIN: ${{ vars.SITE_ORIGIN || 'https://wvd.ieraasyl.workers.dev' }}
+      DEMO_HOME: /home/demo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Tags, for Cargo.toml at the release tag, and the base branch, for the claims summary.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: '1.100.0'
+
+      # The demo comes from this PR's source, so UI changes show up in the frames.
+      - name: Build wvd
+        run: cargo build --release --locked
+
+      - name: Install demo and font packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tmux mpv ffmpeg fonts-dejavu-core
+
+      - name: Capture demo frames
+        timeout-minutes: 5
+        run: |
+          sudo install -d -o "$(id -u)" -g "$(id -g)" "$DEMO_HOME"
+          WVD="$PWD/target/release/wvd" site/demo/capture.sh
+
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          working-directory: site
+          node-version-file: site/.node-version
+          cache: true
+
+      - name: Install browsers
+        working-directory: site
+        run: pnpm exec playwright install --with-deps chromium webkit firefox
+
+      - name: Find the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "unexpected tag: $tag" >&2; exit 1; }
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Build
+        working-directory: site
+        run: pnpm build
+
+      - name: Lint and format
+        working-directory: site
+        run: pnpm check
+
+      - name: File checks
+        working-directory: site
+        run: pnpm test
+
+      - name: Package for Cloudflare (dry run)
+        working-directory: site
+        run: pnpm exec wrangler deploy --dry-run
+
+      - name: Browser checks
+        working-directory: site
+        run: pnpm test:e2e
+
+      - name: Internal links and fragments
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: >-
+            --offline --include-fragments --no-progress
+            --root-dir ${{ github.workspace }}/site/dist
+            'site/dist/**/*.html'
+          jobSummary: false
+
+      # The site's own URLs aren't live until the first deploy.
+      - name: External links
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: >-
+            --no-progress
+            --root-dir ${{ github.workspace }}/site/dist
+            --exclude '^${{ env.SITE_ORIGIN }}'
+            'site/dist/**/*.html'
+          jobSummary: false
+
+      - name: Release downloads exist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mapfile -t urls < <(jq -r '.downloads[]' site/dist/release.json)
+          for url in "${urls[@]}"; do
+            curl -fsIL -H "Authorization: Bearer $GH_TOKEN" -o /dev/null "$url" || { echo "missing: $url" >&2; exit 1; }
+          done
+          sums=$(curl -fsL -H "Authorization: Bearer $GH_TOKEN" "${urls[-1]}")
+          for url in "${urls[@]::${#urls[@]}-1}"; do
+            grep -q " ${url##*/}\$" <<<"$sums" || { echo "SHA256SUMS lacks ${url##*/}" >&2; exit 1; }
+          done
+
+      - name: Lighthouse
+        working-directory: site
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: pnpm lighthouse
+
+      - name: Claims to reread
+        if: always()
+        run: node site/scripts/claims-summary.mjs "origin/$GITHUB_BASE_REF" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: site
+          path: |
+            site/dist
+            site/screenshots
+            site/test-results
+            site/.lighthouseci
+          if-no-files-found: ignore
+          retention-days: 14

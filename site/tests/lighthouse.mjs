@@ -45,7 +45,9 @@ try {
   ]) {
     console.log(`lighthouse: ${name}`);
     rmSync(join(site, ".lighthouseci"), { recursive: true, force: true });
-    ok = lhci("collect", `--url=${siteUrl}/`, ...preset) && lhci("assert") && ok;
+    // CHROME_PATH picks the browser, such as the runner's Google Chrome in CI.
+    const chrome = process.env.CHROME_PATH ? [`--chromePath=${process.env.CHROME_PATH}`] : [];
+    ok = lhci("collect", `--url=${siteUrl}/`, ...chrome, ...preset) && lhci("assert") && ok;
   }
   process.exitCode = ok ? 0 : 1;
 } finally {
