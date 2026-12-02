@@ -120,15 +120,15 @@ jobs:
             'site/dist/**/*.html'
           jobSummary: false
 
+      # Public download URLs, fetched as a visitor would. github.com rejects them with a
+      # token attached.
       - name: Release downloads exist
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           mapfile -t urls < <(jq -r '.downloads[]' site/dist/release.json)
           for url in "${urls[@]}"; do
-            curl -fsIL -H "Authorization: Bearer $GH_TOKEN" -o /dev/null "$url" || { echo "missing: $url" >&2; exit 1; }
+            curl -fsIL -o /dev/null "$url" || { echo "missing: $url" >&2; exit 1; }
           done
-          sums=$(curl -fsL -H "Authorization: Bearer $GH_TOKEN" "${urls[-1]}")
+          sums=$(curl -fsL "${urls[-1]}")
           for url in "${urls[@]::${#urls[@]}-1}"; do
             grep -q " ${url##*/}\$" <<<"$sums" || { echo "SHA256SUMS lacks ${url##*/}" >&2; exit 1; }
           done
