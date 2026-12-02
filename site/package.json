@@ -1,0 +1,31 @@
+{
+  "name": "wvd-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/prebuild.mjs && vp build",
+    "dev": "vp dev",
+    "check": "vp check --deny-warnings",
+    "serve": "wrangler dev --port 8787 --ip 127.0.0.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@lhci/cli": "0.16.1",
+    "@playwright/test": "1.65.2",
+    "html-validate": "11.24.0",
+    "vite-plus": "1.8.0",
+    "wrangler": "4.170.0"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.25.1",
+      "onFail": "download"
+    },
+    "runtime": {
+      "name": "node",
+      "version": "26.14.0",
+      "onFail": "download"
+    }
+  }
+}

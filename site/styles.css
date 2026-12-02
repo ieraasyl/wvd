@@ -1,4 +1,4 @@
-/* Inlined into the page's <style> by build.mjs and hashed into the CSP. */
+/* Inlined into the page's <style> by the inline-csp plugin and hashed into the CSP. */
 
 :root {
   --bg-light: #ffffff;
@@ -47,7 +47,9 @@
   accent-color: var(--accent);
 }
 
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -62,7 +64,9 @@ body {
   font: 1rem/1.5 var(--sans);
 }
 
-header, main, footer {
+header,
+main,
+footer {
   max-inline-size: 50rem;
   margin-inline: auto;
   padding-inline: 1rem;
@@ -73,8 +77,8 @@ header {
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: .5rem 1.5rem;
-  padding-block: .75rem;
+  gap: 0.5rem 1.5rem;
+  padding-block: 0.75rem;
 }
 
 .wordmark {
@@ -93,22 +97,25 @@ nav ul {
 
 a {
   color: var(--accent);
-  text-underline-offset: .15em;
+  text-underline-offset: 0.15em;
 }
 
-a:focus-visible, button:focus-visible {
+a:focus-visible,
+button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-h1, h2, h3 {
+h1,
+h2,
+h3 {
   font-family: var(--mono);
   line-height: 1.25;
   text-wrap: balance;
 }
 
 h1 {
-  margin-block: .5rem .75rem;
+  margin-block: 0.5rem 0.75rem;
   font-size: clamp(1.6rem, 1.2rem + 2vw, 2.4rem);
 }
 
@@ -118,11 +125,13 @@ h2 {
 }
 
 h3 {
-  margin-block: 1.75rem .5rem;
+  margin-block: 1.75rem 0.5rem;
   font-size: 1.1rem;
 }
 
-p, ul, ol {
+p,
+ul,
+ol {
   margin-block: 0 1rem;
 }
 
@@ -130,17 +139,20 @@ p, ul, ol {
   font-size: 1.125rem;
 }
 
-.note, .release, figcaption {
+.note,
+.release,
+figcaption {
   color: var(--muted);
 }
 
-.note, .release {
-  margin-block-end: .5rem;
+.note,
+.release {
+  margin-block-end: 0.5rem;
 }
 
 code {
   font-family: var(--mono);
-  font-size: .95em;
+  font-size: 0.95em;
 }
 
 /* Install commands: one click selects the whole command; long lines wrap instead of
@@ -152,7 +164,7 @@ code {
 
 .cmd pre {
   margin: 0;
-  padding: .75rem 1rem;
+  padding: 0.75rem 1rem;
   padding-inline-end: 5.5rem;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -161,7 +173,8 @@ code {
   overflow-wrap: anywhere;
 }
 
-.cmd code {
+/* One click selects a whole command or path, so it copies without JavaScript. */
+code {
   user-select: all;
 }
 
@@ -172,32 +185,32 @@ code {
 /* The button's space is reserved by the padding above, so revealing it moves nothing. */
 .copy {
   position: absolute;
-  inset-block-start: .5rem;
-  inset-inline-end: .5rem;
+  inset-block-start: 0.5rem;
+  inset-inline-end: 0.5rem;
 }
 
 .copy-button {
   min-inline-size: 24px;
   min-block-size: 24px;
-  padding: .2rem .6rem;
+  padding: 0.2rem 0.6rem;
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--bg);
   color: var(--fg);
-  font: .875rem var(--sans);
+  font: 0.875rem var(--sans);
   cursor: pointer;
 }
 
 .tip {
   position: absolute;
   inset-block-start: 50%;
-  inset-inline-end: calc(100% + .5rem);
+  inset-inline-end: calc(100% + 0.5rem);
   translate: 0 -50%;
-  padding: .1rem .5rem;
+  padding: 0.1rem 0.5rem;
   border-radius: 4px;
   background: var(--fg);
   color: var(--bg);
-  font-size: .875rem;
+  font-size: 0.875rem;
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
@@ -222,10 +235,13 @@ figure {
   margin: 0;
 }
 
+/* The frame size from scripts/prebuild.mjs (88x24 cells). Chrome logs an Issue for a lazy
+   image whose CSS height is auto unless the aspect ratio is explicit in CSS too. */
 .frame {
   display: block;
   inline-size: 100%;
   block-size: auto;
+  aspect-ratio: 904 / 504;
   border-radius: 6px;
 }
 
@@ -234,12 +250,12 @@ figure {
 }
 
 figcaption {
-  margin-block-start: .5rem;
-  font-size: .9rem;
+  margin-block-start: 0.5rem;
+  font-size: 0.9rem;
 }
 
 .why li {
-  margin-block-end: .5rem;
+  margin-block-end: 0.5rem;
 }
 
 .storyboard {
@@ -248,23 +264,14 @@ figcaption {
   padding-inline-start: 1.5rem;
 }
 
-/* The frame size from build.mjs (88x24 cells). Chrome logs an Issue for a lazy image whose
-   CSS height is auto unless the aspect ratio is explicit in CSS too. */
-.storyboard img {
-  display: block;
-  inline-size: 100%;
-  block-size: auto;
-  aspect-ratio: 904 / 504;
-  border-radius: 6px;
-}
-
 table {
   border-collapse: collapse;
   margin-block-end: 1rem;
 }
 
-th, td {
-  padding: .35rem 1rem .35rem 0;
+th,
+td {
+  padding: 0.35rem 1rem 0.35rem 0;
   border-block-end: 1px solid var(--line);
   text-align: start;
 }
@@ -274,16 +281,16 @@ footer {
   padding-block: 1.5rem 2rem;
   border-block-start: 1px solid var(--line);
   color: var(--muted);
-  font-size: .9rem;
+  font-size: 0.9rem;
 }
 
 footer p {
-  margin-block-end: .5rem;
+  margin-block-end: 0.5rem;
 }
 
 @media (max-width: 30rem) {
   body {
-    font-size: .9375rem;
+    font-size: 0.9375rem;
   }
 
   .lede {
@@ -291,12 +298,16 @@ footer p {
   }
 
   h1 {
-    margin-block-start: .25rem;
+    margin-block-start: 0.25rem;
   }
 }
 
 @media (forced-colors: active) {
-  .cmd pre, .copy-button, th, td, footer {
+  .cmd pre,
+  .copy-button,
+  th,
+  td,
+  footer {
     border-color: CanvasText;
   }
 

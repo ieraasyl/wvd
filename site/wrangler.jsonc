@@ -1,0 +1,14 @@
+// An assets-only Worker: Cloudflare serves dist/ with the rules in dist/_headers, and no
+// code runs per request.
+{
+  "name": "wvd",
+  "compatibility_date": "2026-11-25",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash",
+  },
+  "observability": { "enabled": false },
+}

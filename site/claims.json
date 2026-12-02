@@ -1,5 +1,10 @@
 {
-  "C1": [{ "file": "README.md", "anchor": "A terminal browser for your local movies, anime, and TV shows" }],
+  "C1": [
+    {
+      "file": "README.md",
+      "anchor": "A terminal browser for your local movies, anime, and TV shows"
+    }
+  ],
   "C2": [
     { "file": "README.md", "anchor": "Edit fuzzy title search" },
     { "file": "src/ui.rs", "anchor": "self.query.push(c);" }
@@ -28,15 +33,24 @@
   ],
   "C7": [
     { "file": "README.md", "anchor": "On macOS it also" },
-    { "file": "README.md", "anchor": "On Linux, install mpv with your distribution's package manager." },
+    {
+      "file": "README.md",
+      "anchor": "On Linux, install mpv with your distribution's package manager."
+    },
     { "file": "packaging/homebrew/render-formula.sh", "anchor": "depends_on \"mpv\"" },
-    { "file": "packaging/homebrew/render-formula.sh", "anchor": "wvd plays videos with mpv. Install it with your distribution's package manager." }
+    {
+      "file": "packaging/homebrew/render-formula.sh",
+      "anchor": "wvd plays videos with mpv. Install it with your distribution's package manager."
+    }
   ],
   "C8": [{ "file": "README.md", "anchor": "brew install ieraasyl/tap/wvd" }],
   "C9": [{ "file": "README.md", "anchor": "Run `brew upgrade wvd` to update later." }],
   "C10": [
     { "file": "README.md", "anchor": "Homebrew installs completions for bash, zsh, and fish." },
-    { "file": "packaging/homebrew/render-formula.sh", "anchor": "generate_completions_from_executable" }
+    {
+      "file": "packaging/homebrew/render-formula.sh",
+      "anchor": "generate_completions_from_executable"
+    }
   ],
   "C11": [
     { "file": ".github/workflows/release.yml", "anchor": "ASSET: wvd-${{ matrix.platform }}" },
@@ -82,7 +96,10 @@
     { "file": "src/config.rs", "anchor": "completion_threshold: 0.95," }
   ],
   "C22": [
-    { "file": "README.md", "anchor": "recognizes it by its size and a fingerprint of its contents" },
+    {
+      "file": "README.md",
+      "anchor": "recognizes it by its size and a fingerprint of its contents"
+    },
     { "file": "src/db.rs", "anchor": "pub fn reattach" }
   ],
   "C23": [
