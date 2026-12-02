@@ -6,6 +6,9 @@
     "build": "node scripts/prebuild.mjs && vp build",
     "dev": "vp dev",
     "check": "vp check --deny-warnings",
+    "test": "vp test",
+    "test:e2e": "playwright test -c tests/e2e/playwright.config.mjs",
+    "lighthouse": "node tests/lighthouse.mjs",
     "serve": "wrangler dev --port 8787 --ip 127.0.0.1"
   },
   "devDependencies": {

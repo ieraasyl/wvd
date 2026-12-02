@@ -15,5 +15,9 @@ export default defineConfig({
       },
     },
   },
+  test: {
+    // Vitest runs the file checks. tests/e2e holds the Playwright checks.
+    include: ["tests/unit/**/*.test.mjs"],
+  },
   plugins: [inlineCsp({ template: resolve(import.meta.dirname, "headers.template") })],
 });
