@@ -10,11 +10,13 @@
 //   node scripts/release.mjs guard <tag>
 //     Only the live check, for right before a deploy. Appends live=<tag>, or live= when
 //     nothing is deployed, to $GITHUB_OUTPUT.
+//   node scripts/release.mjs current <tag>
+//     Fails unless $SITE_ORIGIN/release.json shows <tag>, for the weekly check.
 //   node scripts/release.mjs wait <tag>
 //     Waits up to 90 s for $SITE_ORIGIN/release.json to show <tag>, after a deploy.
 //
 // Needs GH_REPO, such as owner/name, and gh signed in (GH_TOKEN in CI) for resolve, and
-// SITE_ORIGIN for --live, guard and wait.
+// SITE_ORIGIN for --live, guard, current and wait.
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -96,6 +98,15 @@ export function checkNotOlder(tag, live) {
   }
 }
 
+/** Throws unless the live tag is the latest release. */
+export function checkCurrent(latest, live) {
+  if (live !== latest) {
+    throw new Error(
+      `The site has ${live ?? "nothing deployed"}, not the latest release ${latest}.`,
+    );
+  }
+}
+
 async function fetchLive(origin) {
   const response = await fetch(`${origin}/release.json`, {
     cache: "no-store",
@@ -161,10 +172,15 @@ async function main([command, arg]) {
   if (command === "resolve" && (arg === undefined || arg === "--live")) {
     return resolve(arg === "--live");
   }
-  if ((command === "guard" || command === "wait") && TAG.test(arg ?? "")) {
-    return command === "guard" ? guard(arg, siteOrigin()) : wait(arg, siteOrigin());
+  if (TAG.test(arg ?? "")) {
+    if (command === "guard") return guard(arg, siteOrigin());
+    if (command === "wait") return wait(arg, siteOrigin());
+    if (command === "current") {
+      checkCurrent(arg, await fetchLive(siteOrigin()));
+      return console.log(`release: the site has the latest release, ${arg}`);
+    }
   }
-  throw new Error("usage: release.mjs resolve [--live] | guard <tag> | wait <tag>");
+  throw new Error("usage: release.mjs resolve [--live] | guard <tag> | current <tag> | wait <tag>");
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
