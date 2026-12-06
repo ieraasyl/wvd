@@ -26,13 +26,13 @@ const site = join(dirname(fileURLToPath(import.meta.url)), "..");
 // ANSI to SVG
 //
 // tmux capture-pane -e prints the finished screen: one line per row, with SGR codes for
-// colors and bold. Each frame becomes an SVG on a fixed cell grid, so it lines up with any
+// colors, bold, italic, and reverse video. Each frame becomes an SVG on a fixed cell grid, so it lines up with any
 // monospace font.
 
-// A fixed dark terminal palette for the 16 ANSI colors wvd uses (it only uses named colors).
-// Each color has a foreground and a background value, a deliberate choice for contrast: one
-// dark gray can't be light enough for dim text on the terminal background and also dark
-// enough behind the highlighted row's cyan text. Every pair that appears is checked below.
+// A fixed dark terminal palette. wvd itself sets no colors and leaves them to the terminal,
+// so its frames use only the defaults, but the 16 ANSI colors stay supported. Each color has
+// a foreground and a background value, so both can meet the contrast minimum. Reverse video
+// swaps the foreground and background. Every pair that appears is checked below.
 const PALETTE = {
   defaultFg: "#c9d1d9",
   defaultBg: "#0d1117",
@@ -85,6 +85,12 @@ const MIN_CONTRAST = 4.5;
 
 // Which edges of its cell each box-drawing character connects to: up, right, down, left.
 const BOX = {
+  "━": "rl",
+  "┃": "ud",
+  "┏": "rd",
+  "┓": "dl",
+  "┗": "ur",
+  "┛": "ul",
   "─": "rl",
   "│": "ud",
   "┌": "rd",
@@ -97,13 +103,19 @@ const BOX = {
   "┴": "url",
   "┼": "urdl",
 };
+// Heavy box-drawing characters, which wvd uses for the focused pane, get a thicker stroke.
+const HEAVY = new Set("━┃┏┓┗┛");
+const PLAIN = { fg: null, bg: null, bold: false, italic: false, reverse: false };
 
-/** Parse a tmux capture into rows of cells: { ch, fg, bg, bold }, with null for defaults. */
+/**
+ * Parse a tmux capture into rows of cells: { ch, fg, bg, bold, italic, reverse }, with null
+ * for default colors.
+ */
 export function parseAnsi(text, columns, rows) {
   const lines = text.replace(/\n$/, "").split("\n");
   if (lines.length !== rows) throw new Error(`expected ${rows} rows, found ${lines.length}`);
   // tmux only prints a code when the style changes, so a style carries over to later rows.
-  let style = { fg: null, bg: null, bold: false };
+  let style = { ...PLAIN };
   return lines.map((line, row) => {
     const cells = [];
     // ANSI escape sequences start with ESC, so matching it is the point.
@@ -121,7 +133,7 @@ export function parseAnsi(text, columns, rows) {
     if (cells.length > columns) {
       throw new Error(`row ${row + 1} has ${cells.length} cells, more than ${columns}`);
     }
-    while (cells.length < columns) cells.push({ ch: " ", fg: null, bg: null, bold: false });
+    while (cells.length < columns) cells.push({ ch: " ", ...PLAIN });
     return cells;
   });
 }
@@ -131,9 +143,13 @@ function applySgr(style, sgr, row) {
   const codes = sgr === "" ? [0] : sgr.split(/[;:]/).map(Number);
   for (let i = 0; i < codes.length; i++) {
     const code = codes[i];
-    if (code === 0) Object.assign(next, { fg: null, bg: null, bold: false });
+    if (code === 0) Object.assign(next, PLAIN);
     else if (code === 1) next.bold = true;
     else if (code === 22) next.bold = false;
+    else if (code === 3) next.italic = true;
+    else if (code === 23) next.italic = false;
+    else if (code === 7) next.reverse = true;
+    else if (code === 27) next.reverse = false;
     else if (code >= 30 && code <= 37) next.fg = code - 30;
     else if (code >= 90 && code <= 97) next.fg = code - 90 + 8;
     else if (code === 39) next.fg = null;
@@ -150,8 +166,10 @@ function applySgr(style, sgr, row) {
   return next;
 }
 
-const fgColor = (cell) => (cell.fg === null ? PALETTE.defaultFg : PALETTE.fg[cell.fg]);
-const bgColor = (cell) => (cell.bg === null ? PALETTE.defaultBg : PALETTE.bg[cell.bg]);
+const ownFg = (cell) => (cell.fg === null ? PALETTE.defaultFg : PALETTE.fg[cell.fg]);
+const ownBg = (cell) => (cell.bg === null ? PALETTE.defaultBg : PALETTE.bg[cell.bg]);
+const fgColor = (cell) => (cell.reverse ? ownBg(cell) : ownFg(cell));
+const bgColor = (cell) => (cell.reverse ? ownFg(cell) : ownBg(cell));
 
 function luminance(hex) {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -203,8 +221,8 @@ export function renderSvg(grid) {
 
   // Box drawing: half-cell segments from each cell's center to the edges it connects,
   // merged into lines per color, the way terminal emulators draw borders.
-  const horizontal = new Map(); // color -> row -> [[x1, x2]]
-  const vertical = new Map(); // color -> column -> [[y1, y2]]
+  const horizontal = new Map(); // "color heavy" -> row -> [[x1, x2]]
+  const vertical = new Map(); // "color heavy" -> column -> [[y1, y2]]
   const add = (map, color, key, a, b) => {
     if (!map.has(color)) map.set(color, new Map());
     const lines = map.get(color);
@@ -213,7 +231,7 @@ export function renderSvg(grid) {
   };
   // Text runs: cells with the same style, split at gaps of two or more spaces, so spacing
   // never depends on how SVG collapses whitespace.
-  const texts = new Map(); // "fill bold" -> [svg]
+  const texts = new Map(); // "fill bold italic" -> [svg]
   for (let row = 0; row < rows; row++) {
     let run = [];
     const flush = () => {
@@ -224,7 +242,7 @@ export function renderSvg(grid) {
       if (body) {
         const first = run[lead];
         const fill = fgColor(first);
-        const key = `${fill} ${first.bold}`;
+        const key = `${fill} ${first.bold} ${first.italic}`;
         if (!texts.has(key)) texts.set(key, []);
         const length = Array.from(body).length * CELL_WIDTH;
         texts
@@ -245,12 +263,13 @@ export function renderSvg(grid) {
         flush();
         const color = fgColor(cell);
         pair(color, bgColor(cell), `border in row ${row + 1}`);
+        const stroke = `${color} ${HEAVY.has(cell.ch)}`;
         const cx = x(column) + CELL_WIDTH / 2;
         const cy = y(row) + CELL_HEIGHT / 2;
-        if (box.includes("l")) add(horizontal, color, cy, x(column), cx);
-        if (box.includes("r")) add(horizontal, color, cy, cx, x(column + 1));
-        if (box.includes("u")) add(vertical, color, cx, y(row), cy);
-        if (box.includes("d")) add(vertical, color, cx, cy, y(row + 1));
+        if (box.includes("l")) add(horizontal, stroke, cy, x(column), cx);
+        if (box.includes("r")) add(horizontal, stroke, cy, cx, x(column + 1));
+        if (box.includes("u")) add(vertical, stroke, cx, y(row), cy);
+        if (box.includes("d")) add(vertical, stroke, cx, cy, y(row + 1));
         continue;
       }
       const previous = run[run.length - 1];
@@ -258,7 +277,9 @@ export function renderSvg(grid) {
         previous &&
         previous.fg === cell.fg &&
         previous.bg === cell.bg &&
-        previous.bold === cell.bold;
+        previous.bold === cell.bold &&
+        previous.italic === cell.italic &&
+        previous.reverse === cell.reverse;
       const gap = cell.ch === " " && previous?.ch === " " && run.at(-2)?.ch !== " ";
       if (!sameStyle) flush();
       run.push(cell);
@@ -284,17 +305,20 @@ export function renderSvg(grid) {
     }
     return parts;
   };
-  for (const color of new Set([...horizontal.keys(), ...vertical.keys()])) {
+  for (const stroke of new Set([...horizontal.keys(), ...vertical.keys()])) {
     const d = [
-      ...segments(horizontal.get(color) ?? new Map(), (cy, a, b) => `M${a} ${cy}H${b}`),
-      ...segments(vertical.get(color) ?? new Map(), (cx, a, b) => `M${cx} ${a}V${b}`),
+      ...segments(horizontal.get(stroke) ?? new Map(), (cy, a, b) => `M${a} ${cy}H${b}`),
+      ...segments(vertical.get(stroke) ?? new Map(), (cx, a, b) => `M${cx} ${a}V${b}`),
     ].join("");
-    paths.push(`<path d="${d}" stroke="${color}"/>`);
+    const [color, heavy] = stroke.split(" ");
+    paths.push(`<path d="${d}" stroke="${color}"${heavy === "true" ? ' stroke-width="2"' : ""}/>`);
   }
 
   const textGroups = [...texts].map(([key, items]) => {
-    const [fill, bold] = key.split(" ");
-    return `<g fill="${fill}"${bold === "true" ? ' font-weight="bold"' : ""}>${items.join("")}</g>`;
+    const [fill, bold, italic] = key.split(" ");
+    const weight = bold === "true" ? ' font-weight="bold"' : "";
+    const slant = italic === "true" ? ' font-style="italic"' : "";
+    return `<g fill="${fill}"${weight}${slant}>${items.join("")}</g>`;
   });
 
   return {
