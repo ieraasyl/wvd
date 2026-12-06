@@ -21,9 +21,9 @@ use ratatui::{
     Frame, Terminal,
     backend::CrosstermBackend,
     layout::{Constraint, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragraph, Wrap},
+    widgets::{Block, BorderType, Borders, Clear, List, ListItem, ListState, Paragraph, Wrap},
 };
 use std::{
     collections::HashMap,
@@ -33,7 +33,12 @@ use std::{
     time::Duration,
 };
 
-const ACCENT: Color = Color::Cyan;
+/// wvd sets no colors, so the terminal profile's own text, bold, and background colors show
+/// through, including translucent backgrounds. Bold text takes the profile's bold color, which
+/// many profiles make their accent.
+const EMPHASIS: Style = Style::new().add_modifier(Modifier::BOLD);
+/// Secondary lines keep the full text color, since faint text is unreadable on some profiles.
+const SECONDARY: Style = Style::new().add_modifier(Modifier::ITALIC);
 
 pub struct Browser {
     query: String,
@@ -441,9 +446,7 @@ impl Browser {
             format!("Search: {} · / to edit", self.query)
         };
         frame.render_widget(
-            Paragraph::new(search)
-                .block(Block::bordered().title(" wvd "))
-                .style(Style::default().fg(ACCENT)),
+            Paragraph::new(search).block(Block::bordered().title(" wvd ").title_style(EMPHASIS)),
             rows[0],
         );
         let panes = Layout::horizontal([Constraint::Percentage(40), Constraint::Percentage(60)])
@@ -475,10 +478,7 @@ impl Browser {
                 };
                 ListItem::new(vec![
                     Line::from(title),
-                    Line::from(Span::styled(
-                        format!("  {detail}"),
-                        Style::default().fg(Color::DarkGray),
-                    )),
+                    Line::from(Span::styled(format!("  {detail}"), SECONDARY)),
                 ])
             })
             .collect();
@@ -509,14 +509,7 @@ impl Browser {
                 };
                 ListItem::new(vec![
                     Line::from(label),
-                    Line::from(Span::styled(
-                        format!("  {status}"),
-                        Style::default().fg(if progress.watched {
-                            Color::Green
-                        } else {
-                            Color::DarkGray
-                        }),
-                    )),
+                    Line::from(Span::styled(format!("  {status}"), SECONDARY)),
                 ])
             })
             .collect();
@@ -556,7 +549,7 @@ impl Browser {
                 Line::from(detail),
                 Line::from(Span::styled(
                     self.feedback.as_deref().unwrap_or(&warning),
-                    Style::default().fg(Color::Yellow),
+                    EMPHASIS,
                 )),
             ])
             .block(Block::bordered().title(" File ")),
@@ -567,7 +560,7 @@ impl Browser {
                 "↑↓/jk move   Tab switch   Enter select/play   / search   e extras   R refresh\n",
                 "n/N unwatched   w watched   W mark through   r restart   c continue   q quit"
             ))
-            .style(Style::default().fg(Color::DarkGray)),
+            .style(SECONDARY),
             rows[3],
         );
         if let Some(next) = &self.next {
@@ -582,7 +575,8 @@ impl Browser {
                 .block(
                     Block::bordered()
                         .title(" Play next episode? ")
-                        .border_style(Style::default().fg(ACCENT)),
+                        .title_style(EMPHASIS)
+                        .border_type(BorderType::Thick),
                 )
                 .wrap(Wrap { trim: true }),
                 area,
@@ -639,22 +633,24 @@ fn warnings_summary(warnings: &[String]) -> String {
     }
 }
 
+/// A thick border marks the focused pane. Terminals draw bold box-drawing characters with gaps.
 fn pane(title: &str, focused: bool) -> Block<'_> {
-    Block::default()
-        .borders(Borders::ALL)
-        .title(title)
-        .border_style(Style::default().fg(if focused { ACCENT } else { Color::DarkGray }))
+    let block = Block::default().borders(Borders::ALL).title(title);
+    if focused {
+        block.title_style(EMPHASIS).border_type(BorderType::Thick)
+    } else {
+        block
+    }
 }
 
+/// Reverse video in the focused pane, like a selection in the profile's own colors. Bold would
+/// swap in the bold color, which some profiles make too close to the background.
 fn highlight(focused: bool) -> Style {
-    Style::default()
-        .bg(if focused {
-            Color::DarkGray
-        } else {
-            Color::Black
-        })
-        .fg(if focused { ACCENT } else { Color::White })
-        .add_modifier(Modifier::BOLD)
+    Style::new().add_modifier(if focused {
+        Modifier::REVERSED
+    } else {
+        Modifier::BOLD
+    })
 }
 
 fn centered(area: Rect, width: u16, height: u16) -> Rect {
@@ -671,7 +667,7 @@ fn centered(area: Rect, width: u16, height: u16) -> Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ratatui::backend::TestBackend;
+    use ratatui::{backend::TestBackend, style::Color};
 
     #[test]
     fn renders_empty_and_small_terminals() {
@@ -914,6 +910,78 @@ mod tests {
         assert_eq!(
             empty_library_hint(&[]),
             "No videos found. Use --root <directory> to choose a media folder."
+        );
+    }
+
+    #[test]
+    fn leaves_every_color_to_the_terminal_profile() {
+        let [watched, partial, next] = ["Show - 01.mkv", "Show - 02.mkv", "Show - 03.mkv"]
+            .map(|name| crate::library::parse(PathBuf::from(name), None));
+        let library = Library {
+            groups: [(
+                "Show".to_owned(),
+                vec![watched.clone(), partial.clone(), next.clone()],
+            )]
+            .into(),
+            warnings: vec!["Not a directory: /Volumes/Media".to_owned()],
+            ..Library::default()
+        };
+        let history = HashMap::from([
+            (
+                watched.path.clone(),
+                Progress {
+                    watched: true,
+                    ..Progress::default()
+                },
+            ),
+            (
+                partial.path.clone(),
+                Progress {
+                    position: 60.0,
+                    duration: 1440.0,
+                    ..Progress::default()
+                },
+            ),
+        ]);
+        let mut browser = Browser::new(String::new());
+        browser.refresh(&library, &history);
+        let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
+        // Returns whether the screen shows a selection, which reverse video draws.
+        let mut check = |browser: &mut Browser, library: &Library, state: &str| {
+            terminal
+                .draw(|frame| browser.draw(frame, library, &history))
+                .unwrap();
+            let cells = terminal.backend().buffer().content();
+            for cell in cells {
+                assert_eq!(
+                    (cell.fg, cell.bg),
+                    (Color::Reset, Color::Reset),
+                    "{state}: {cell:?}"
+                );
+            }
+            cells
+                .iter()
+                .any(|cell| cell.modifier.contains(Modifier::REVERSED))
+        };
+        assert!(check(&mut browser, &library, "library focus"));
+        browser.episodes_focus = true;
+        browser.feedback = Some("Library refreshed (3 videos)".to_owned());
+        assert!(check(
+            &mut browser,
+            &library,
+            "episodes focus with feedback"
+        ));
+        browser.next = Some(next.clone());
+        check(&mut browser, &library, "play next prompt");
+        browser.next = None;
+        browser.searching = true;
+        browser.query = "nothing".to_owned();
+        browser.refresh(&library, &history);
+        check(&mut browser, &library, "search without results");
+        check(
+            &mut Browser::new(String::new()),
+            &Library::default(),
+            "empty library",
         );
     }
 }
