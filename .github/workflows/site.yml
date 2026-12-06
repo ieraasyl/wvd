@@ -4,7 +4,8 @@ name: Site
 # screenshots and Lighthouse reports are uploaded as an artifact instead.
 #
 # Runs on main build the same way from the released binary, then deploy to Cloudflare and
-# check production, rolling back if production fails a deterministic check. They start
+# check production, rolling back if production fails a deterministic check. Lighthouse
+# warns before the deploy instead of blocking it, and fails the run after. These runs start
 # after the Homebrew formula for a release is published and verified, on pushes to main
 # that change the site, and by hand.
 #
@@ -184,11 +185,23 @@ jobs:
       - name: Release downloads exist
         run: node site/scripts/check-downloads.mjs site/dist/release.json
 
+      # Blocks PRs, but not deploys: lab metrics vary between runs, so a slow runner would
+      # otherwise hold back a release. The deploy job runs Lighthouse against production
+      # afterwards, which still fails the run.
       - name: Lighthouse
+        id: lighthouse
+        continue-on-error: ${{ github.event_name != 'pull_request' }}
         working-directory: site
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: pnpm lighthouse
+
+      - name: Report a Lighthouse failure without blocking the deploy
+        if: steps.lighthouse.outcome == 'failure' && github.event_name != 'pull_request'
+        run: |
+          message="Lighthouse failed before deploying. The deploy continues; see the lighthouse reports in the site artifact."
+          echo "::warning title=Lighthouse::$message"
+          echo "**Warning:** $message" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Claims to reread
         if: always() && github.event_name == 'pull_request'
