@@ -7,21 +7,25 @@ let last = "";
 function report(button, ok) {
   const tip = button.nextElementSibling;
   clearTimeout(timers.get(button));
-  button.removeAttribute("data-copied");
-  button.removeAttribute("data-failed");
-  let message = ok ? "Copied" : "Copy failed";
-  /* VoiceOver skips a message equal to the previous one */
-  if (message === last) message += " ";
-  last = message;
-  tip.textContent = "";
+  /* Clicking again while the message shows keeps it up: nothing restarts or moves. */
+  button.removeAttribute(ok ? "data-failed" : "data-copied");
   button.setAttribute(ok ? "data-copied" : "data-failed", "");
-  requestAnimationFrame(() => (tip.textContent = message));
+  let message = ok ? "Copied!" : "Copy failed";
+  /* VoiceOver skips a message equal to the previous one, so every other one ends in a
+     zero-width space, which changes nothing on screen */
+  if (message === last) message += "\u200b";
+  last = message;
+  tip.textContent = message;
   timers.set(
     button,
     setTimeout(() => {
       button.removeAttribute("data-copied");
       button.removeAttribute("data-failed");
-      tip.textContent = "";
+      /* clear the message once it has faded out */
+      timers.set(
+        button,
+        setTimeout(() => (tip.textContent = ""), 250),
+      );
     }, 2000),
   );
 }

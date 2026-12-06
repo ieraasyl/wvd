@@ -4,6 +4,8 @@
 /dist/
 /.env.local
 /public/og.*.png
+/public/apple-touch-icon.png
+/public/favicon.ico
 /public/release.json
 /public/robots.txt
 /public/sitemap.xml

@@ -134,11 +134,15 @@ test.describe("other files", () => {
     expect((await request.get("/sitemap.xml")).status()).toBe(200);
   });
 
-  test("release.json and the favicon are served", async ({ request }) => {
+  test("release.json and the favicon files are served", async ({ request }) => {
     const release = await (await request.get("/release.json")).json();
     expect(release).toEqual(JSON.parse(readDist("release.json")));
     expect((await request.get("/favicon.svg")).headers()["content-type"]).toMatch(
       /^image\/svg\+xml/,
     );
+    expect((await request.get("/apple-touch-icon.png")).headers()["content-type"]).toBe(
+      "image/png",
+    );
+    expect((await request.get("/favicon.ico")).status()).toBe(200);
   });
 });

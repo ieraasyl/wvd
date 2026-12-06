@@ -65,7 +65,7 @@ export function expectedHeaders(rules, path) {
 /** The text a reader sees outside the terminal frames: no SVG, style, script or tags. */
 export function pageText(html) {
   return html
-    .replace(/<svg[\s\S]*?<\/svg>/g, " ")
+    .replace(/<svg[\s\S]*?<\/svg\s*>/g, " ")
     .replace(/<(style|script)\b[\s\S]*?<\/\1>/g, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&quot;/g, '"')

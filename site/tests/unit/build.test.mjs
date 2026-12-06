@@ -47,11 +47,19 @@ describe("CSP", () => {
   test("inlining left no CSS or JS files in /assets/", () => {
     const files = readdirSync(join(dist, "assets"));
     expect(files.filter((n) => /\.(css|js)$/.test(n))).toEqual([]);
-    expect(files.filter((n) => n.endsWith(".svg")).sort()).toEqual([
-      expect.stringMatching(/^extras-/),
-      expect.stringMatching(/^play-next-/),
-      expect.stringMatching(/^search-/),
-    ]);
+    // A dark and a light file for each storyboard frame. The hero is inline.
+    const svgs = files.filter((n) => n.endsWith(".svg"));
+    for (const name of ["search", "extras", "play-next"]) {
+      expect(
+        svgs.filter((n) => new RegExp(`^${name}-light-`).test(n)),
+        name,
+      ).toHaveLength(1);
+      expect(
+        svgs.filter((n) => new RegExp(`^${name}-(?!light-)`).test(n)),
+        name,
+      ).toHaveLength(1);
+    }
+    expect(svgs).toHaveLength(6);
   });
 
   test("no page has a data: URL, which img-src 'self' would block", () => {
@@ -93,10 +101,17 @@ describe("size budgets", () => {
   test("the hero frame is inline, and every image has width and height", () => {
     const html = readDist("index.html");
     const hero = html.match(/<svg class="frame"[^>]*>/)?.[0];
-    expect(hero).toMatch(/\swidth="904" height="504" viewBox="0 0 904 504"/);
+    expect(hero).toMatch(/\swidth="904" height="548" viewBox="0 0 904 548"/);
     expect(hero).toMatch(/\srole="img" aria-labelledby="hero-title"/);
     const images = html.match(/<img\b[^>]*>/g) ?? [];
     expect(images).toHaveLength(3);
+    // Each storyboard image has a dark file for visitors whose system is dark.
+    const sources = html.match(/<source\b[^>]*>/g) ?? [];
+    expect(sources).toHaveLength(3);
+    for (const source of sources) {
+      expect(source).toMatch(/\ssrcset="\/assets\/[^"]+\.svg"/);
+      expect(source).toMatch(/\smedia="\(prefers-color-scheme: dark\)"/);
+    }
     for (const img of images) {
       expect(img).toMatch(/\swidth="\d+"/);
       expect(img).toMatch(/\sheight="\d+"/);
@@ -120,7 +135,7 @@ describe("privacy", () => {
     const html = readDist("index.html");
     const origin = new URL(html.match(/<link rel="canonical" href="([^"]+)"/)[1]).origin;
     // The inline frame's xmlns is a namespace name, not a URL that loads.
-    const markup = html.replace(/<svg[\s\S]*?<\/svg>/g, "");
+    const markup = html.replace(/<svg[\s\S]*?<\/svg\s*>/g, "");
     for (const [tag, name] of markup.matchAll(/<([a-z]+)\b[^>]*>/g)) {
       for (const [, url] of tag.matchAll(/="(https?:\/\/[^"]+)"/g)) {
         if (name === "a") continue;
@@ -184,6 +199,20 @@ describe("sharing", () => {
     const png = readFileSync(join(dist, path));
     expect(pngSize(png)).toEqual({ width: 1200, height: 630 });
     expect(png.length).toBeLessThanOrEqual(300 * 1024);
+  });
+
+  test("the favicon also exists as a touch icon and an .ico, for what takes no SVG", () => {
+    for (const page of pages) {
+      expect(readDist(page)).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png"');
+    }
+    expect(pngSize(readFileSync(join(dist, "apple-touch-icon.png")))).toEqual({
+      width: 180,
+      height: 180,
+    });
+    // One PNG image in an .ico container.
+    const ico = readFileSync(join(dist, "favicon.ico"));
+    expect([ico.readUInt16LE(0), ico.readUInt16LE(2), ico.readUInt16LE(4)]).toEqual([0, 1, 1]);
+    expect(pngSize(ico.subarray(ico.readUInt32LE(18)))).toEqual({ width: 32, height: 32 });
   });
 });
 
