@@ -1,3 +1,5 @@
+<img src="site/public/favicon.svg" alt="" width="64" height="64">
+
 # wvd
 
 A terminal browser for your local movies, anime, and TV shows. Search your

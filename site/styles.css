@@ -1,50 +1,82 @@
 /* Inlined into the page's <style> by the inline-csp plugin and hashed into the CSP. */
 
 :root {
-  --bg-light: #ffffff;
-  --bg-dark: #0d1117;
-  --fg-light: #1f2328;
-  --fg-dark: #e6edf3;
-  --muted-light: #59636e;
-  --muted-dark: #9198a1;
-  --accent-light: #0b6e78;
-  --accent-dark: #39c5cf;
-  --code-bg-light: #f6f8fa;
-  --code-bg-dark: #151b23;
-  --line-light: #d1d9e0;
-  --line-dark: #3d444d;
+  /* The page takes its colors from the visitor's OS and browser: the system colors below
+     follow light and dark mode, and links, buttons and focus rings keep their native look.
+     Muted text is mixed from them, because GrayText is too faint for body text. */
+  --bg: Canvas;
+  --fg: CanvasText;
+  --muted: color-mix(in oklab, CanvasText 72%, Canvas);
+  --code-bg: color-mix(in oklab, CanvasText 5%, Canvas);
+  --line: color-mix(in oklab, CanvasText 25%, Canvas);
+  --soft-line: color-mix(in oklab, CanvasText 12%, Canvas);
 
-  --bg: var(--bg-light);
-  --fg: var(--fg-light);
-  --muted: var(--muted-light);
-  --accent: var(--accent-light);
-  --code-bg: var(--code-bg-light);
-  --line: var(--line-light);
+  /* The demo frames: macOS Terminal's Clear Light and Clear Dark profiles, without their
+     translucency. scripts/prebuild.mjs draws the storyboard images in the same colors. */
+  --term-fg-light: #3a4850;
+  --term-fg-dark: #e5e5e5;
+  --term-bold-light: #303c43;
+  --term-bold-dark: #f0f0f0;
+  --term-bg-light: #ffffff;
+  --term-bg-dark: #212733;
+  /* The macOS Terminal window around each frame. */
+  --term-bar-light: #ffffff;
+  --term-bar-dark: #373636;
+  --term-title-light: #6c6c6c;
+  --term-title-dark: #b4b4b4;
+  --term-rule-light: #e7e7e7;
+  --term-rule-dark: #494f5a;
+  --term-edge-light: #d4d4d4;
+  --term-edge-dark: #3a404c;
+  --term-close-light: #ef978a;
+  --term-close-dark: #e8735f;
+  --term-minimize-light: #f7d167;
+  --term-minimize-dark: #f6c800;
+  --term-zoom-light: #a3d97f;
+  --term-zoom-dark: #65c200;
+
+  --term-fg: var(--term-fg-light);
+  --term-bold: var(--term-bold-light);
+  --term-bg: var(--term-bg-light);
+  --term-bar: var(--term-bar-light);
+  --term-title: var(--term-title-light);
+  --term-rule: var(--term-rule-light);
+  --term-edge: var(--term-edge-light);
+  --term-close: var(--term-close-light);
+  --term-minimize: var(--term-minimize-light);
+  --term-zoom: var(--term-zoom-light);
 
   /* Fallback for browsers without light-dark() */
   @media (prefers-color-scheme: dark) {
-    --bg: var(--bg-dark);
-    --fg: var(--fg-dark);
-    --muted: var(--muted-dark);
-    --accent: var(--accent-dark);
-    --code-bg: var(--code-bg-dark);
-    --line: var(--line-dark);
+    --term-fg: var(--term-fg-dark);
+    --term-bold: var(--term-bold-dark);
+    --term-bg: var(--term-bg-dark);
+    --term-bar: var(--term-bar-dark);
+    --term-title: var(--term-title-dark);
+    --term-rule: var(--term-rule-dark);
+    --term-edge: var(--term-edge-dark);
+    --term-close: var(--term-close-dark);
+    --term-minimize: var(--term-minimize-dark);
+    --term-zoom: var(--term-zoom-dark);
   }
 
   @supports (color: light-dark(white, black)) {
-    --bg: light-dark(var(--bg-light), var(--bg-dark));
-    --fg: light-dark(var(--fg-light), var(--fg-dark));
-    --muted: light-dark(var(--muted-light), var(--muted-dark));
-    --accent: light-dark(var(--accent-light), var(--accent-dark));
-    --code-bg: light-dark(var(--code-bg-light), var(--code-bg-dark));
-    --line: light-dark(var(--line-light), var(--line-dark));
+    --term-fg: light-dark(var(--term-fg-light), var(--term-fg-dark));
+    --term-bold: light-dark(var(--term-bold-light), var(--term-bold-dark));
+    --term-bg: light-dark(var(--term-bg-light), var(--term-bg-dark));
+    --term-bar: light-dark(var(--term-bar-light), var(--term-bar-dark));
+    --term-title: light-dark(var(--term-title-light), var(--term-title-dark));
+    --term-rule: light-dark(var(--term-rule-light), var(--term-rule-dark));
+    --term-edge: light-dark(var(--term-edge-light), var(--term-edge-dark));
+    --term-close: light-dark(var(--term-close-light), var(--term-close-dark));
+    --term-minimize: light-dark(var(--term-minimize-light), var(--term-minimize-dark));
+    --term-zoom: light-dark(var(--term-zoom-light), var(--term-zoom-dark));
   }
 
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
   --sans: system-ui, sans-serif;
 
   color-scheme: light dark;
-  accent-color: var(--accent);
 }
 
 *,
@@ -83,8 +115,35 @@ header {
 
 .wordmark {
   font: 700 1.25rem var(--mono);
-  color: var(--accent);
+  color: inherit;
   text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* The favicon's mark, drawn in the page's system colors: public/favicon.svg uses the same
+   shapes, in fixed light and dark colors. */
+.mark {
+  flex: none;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
+
+.mark-tile {
+  fill: var(--bg);
+  stroke: var(--line);
+}
+
+.mark-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+
+.mark-dot {
+  fill: currentColor;
 }
 
 nav ul {
@@ -97,13 +156,12 @@ nav ul {
 }
 
 a {
-  color: var(--accent);
   text-underline-offset: 0.15em;
 }
 
 a:focus-visible,
 button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: auto;
   outline-offset: 2px;
 }
 
@@ -171,9 +229,9 @@ code {
 .cmd pre {
   margin: 0;
   padding: 0.75rem 1rem;
-  padding-inline-end: 5.5rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  padding-inline-end: 3rem;
+  border: 1px solid var(--soft-line);
+  border-radius: 10px;
   background: var(--code-bg);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -184,47 +242,107 @@ code {
   user-select: all;
 }
 
-.hero-cmd pre {
-  border-color: var(--accent);
-}
-
 /* The button's space is reserved by the padding above, so revealing it moves nothing. */
 .copy {
   position: absolute;
-  inset-block-start: 0.5rem;
+  /* Centered on the first line: 0.75rem of padding, then half of (24px line - 28px button). */
+  inset-block-start: 0.625rem;
   inset-inline-end: 0.5rem;
 }
 
+/* An icon button, borderless like a toolbar button, that swaps its copy icon for a check
+   once the text is copied. Its name for screen readers is the visually hidden text. */
 .copy-button {
-  min-inline-size: 24px;
-  min-block-size: 24px;
-  padding: 0.2rem 0.6rem;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--bg);
-  color: var(--fg);
-  font: 0.875rem var(--sans);
-  cursor: pointer;
+  display: grid;
+  place-items: center;
+  min-inline-size: 28px;
+  min-block-size: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
 }
 
+.copy-button:hover {
+  background: var(--soft-line);
+  color: var(--fg);
+}
+
+.icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The copy icon and the check share one cell and cross-fade, the check growing into place. */
+.copy-button > .icon {
+  grid-area: 1 / 1;
+  transition:
+    opacity 180ms ease,
+    scale 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.icon-done,
+.copy-button[data-copied] .icon-copy {
+  opacity: 0;
+  scale: 0.5;
+}
+
+.copy-button[data-copied] .icon-done {
+  opacity: 1;
+  scale: 1;
+}
+
+/* Plain text beside the button, like a confirmation in a macOS sheet, that eases in from the
+   button and fades away. */
 .tip {
+  /* Centered with flexbox, not a -50% shift, which would follow the text's height as it
+     arrives and slide it up from below. */
   position: absolute;
-  inset-block-start: 50%;
-  inset-inline-end: calc(100% + 0.5rem);
-  translate: 0 -50%;
-  padding: 0.1rem 0.5rem;
-  border-radius: 4px;
-  background: var(--fg);
-  color: var(--bg);
+  inset-block: 0;
+  inset-inline-end: calc(100% + 0.375rem);
+  display: flex;
+  align-items: center;
+  translate: 0.375rem 0;
+  color: var(--muted);
   font-size: 0.875rem;
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
+  transition:
+    opacity 200ms ease,
+    translate 200ms ease;
 }
 
 .copy-button[data-copied] + .tip,
 .copy-button[data-failed] + .tip {
   opacity: 1;
+  translate: 0 0;
+}
+
+.copy-button[data-failed] + .tip {
+  color: var(--fg);
+}
+
+/* Without motion, things still fade, but nothing moves or grows. */
+@media (prefers-reduced-motion: reduce) {
+  .copy-button > .icon,
+  .icon-done,
+  .copy-button[data-copied] .icon-copy {
+    scale: 1;
+  }
+
+  .tip,
+  .copy-button[data-copied] + .tip,
+  .copy-button[data-failed] + .tip {
+    translate: 0 0;
+  }
 }
 
 .vh {
@@ -236,19 +354,80 @@ code {
   white-space: nowrap;
 }
 
-/* Terminal frames always use their own dark palette. */
 figure {
   margin: 0;
 }
 
-/* The frame size from scripts/prebuild.mjs (88x24 cells). Chrome logs an Issue for a lazy
-   image whose CSS height is auto unless the aspect ratio is explicit in CSS too. */
+/* The frame size from scripts/prebuild.mjs: 88x24 cells in a Terminal window. Chrome logs an
+   Issue for a lazy image whose CSS height is auto unless the aspect ratio is explicit in CSS
+   too. The window draws its own rounded corners, so the box has none to clip them. */
 .frame {
   display: block;
   inline-size: 100%;
   block-size: auto;
-  aspect-ratio: 904 / 504;
-  border-radius: 6px;
+  aspect-ratio: 904 / 548;
+}
+
+/* The inline hero's description is its <title>, which browsers also show as a tooltip on
+   hover. Nothing in it is interactive, so it ignores the pointer. Screen readers still read
+   the title. */
+svg.frame {
+  pointer-events: none;
+}
+
+/* scripts/prebuild.mjs draws frames in Clear Dark and names each color's role, so these rules
+   give the inline hero Clear Light or Clear Dark to match the page. Storyboard images have a
+   file for each scheme instead. */
+svg.frame .fill-fg {
+  fill: var(--term-fg);
+}
+
+svg.frame .fill-bold {
+  fill: var(--term-bold);
+}
+
+svg.frame .fill-bg {
+  fill: var(--term-bg);
+}
+
+svg.frame .stroke-fg {
+  stroke: var(--term-fg);
+}
+
+svg.frame .stroke-bold {
+  stroke: var(--term-bold);
+}
+
+svg.frame .stroke-bg {
+  stroke: var(--term-bg);
+}
+
+svg.frame .fill-bar {
+  fill: var(--term-bar);
+}
+
+svg.frame .fill-title {
+  fill: var(--term-title);
+}
+
+svg.frame .fill-close {
+  fill: var(--term-close);
+}
+
+svg.frame .fill-minimize {
+  fill: var(--term-minimize);
+}
+
+svg.frame .fill-zoom {
+  fill: var(--term-zoom);
+}
+
+svg.frame .stroke-rule {
+  stroke: var(--term-rule);
+}
+
+svg.frame .stroke-edge {
+  stroke: var(--term-edge);
 }
 
 .hero-frame {
@@ -264,10 +443,29 @@ figcaption {
   margin-block-end: 0.5rem;
 }
 
+/* Each tour stop reads in order: a title, what to do or notice, then the screen showing it. */
 .storyboard {
   display: grid;
-  gap: 2rem;
-  padding-inline-start: 1.5rem;
+  gap: 2.5rem;
+}
+
+.storyboard figcaption {
+  margin-block: 0 0.75rem;
+  font-size: 1rem;
+}
+
+.storyboard h3 {
+  margin-block-end: 0.25rem;
+  color: var(--fg);
+}
+
+.storyboard p {
+  margin: 0;
+}
+
+/* <picture> is inline, so the block image inside it would leave an empty line above it. */
+.storyboard picture {
+  display: block;
 }
 
 table {
@@ -327,14 +525,13 @@ footer p {
 
 @media (forced-colors: active) {
   .cmd pre,
-  .copy-button,
   th,
   td,
   footer {
     border-color: CanvasText;
   }
 
-  .tip {
-    border: 1px solid CanvasText;
+  .copy-button {
+    border: 1px solid ButtonText;
   }
 }

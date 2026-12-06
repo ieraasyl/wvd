@@ -42,10 +42,13 @@ export default function inlineCsp({ template = "headers.template" } = {}) {
             this.error(`an <img data-inline> needs an SVG src and alt text: ${tag}`);
           }
           inlined.add(src);
-          const id = `${src
+          // Name the title after the source file, since a content hash can contain "-".
+          const [name] = bundle[src].names ?? [];
+          if (!name) this.error(`${src} has no source name to name its title after`);
+          const id = `${name
             .split("/")
             .pop()
-            .replace(/-[^-]+\.svg$/, "")}-title`;
+            .replace(/\.svg$/, "")}-title`;
           const className = attr("class");
           return Buffer.from(bundle[src].source)
             .toString()

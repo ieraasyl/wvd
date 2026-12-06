@@ -32,11 +32,26 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <header>
-      <a class="wordmark" href="/">wvd</a>
+      <a class="wordmark" href="/">
+        <svg
+          class="mark"
+          viewBox="0 0 32 32"
+          width="24"
+          height="24"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <rect class="mark-tile" x=".5" y=".5" width="31" height="31" rx="7.5" />
+          <path class="mark-line" d="M20 8H8v10M12 24h12V14" />
+          <rect class="mark-dot" x="14" y="14" width="4" height="4" rx="1" />
+        </svg>
+        wvd
+      </a>
       <nav aria-label="Site">
         <ul>
           <li><a href="#install">Install</a></li>
@@ -54,7 +69,28 @@
         <pre><code id="cmd-hero">brew install ieraasyl/tap/wvd</code></pre>
         <span class="copy"
           ><button type="button" class="copy-button" command="--copy" commandfor="cmd-hero" hidden>
-            Copy<span class="vh"> Homebrew install command</span></button
+            <svg
+              class="icon icon-copy"
+              viewBox="0 0 16 16"
+              width="16"
+              height="16"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <rect x="5.5" y="5.5" width="8" height="8" rx="2" />
+              <path
+                d="M10.5 3.5V3A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"
+              /></svg
+            ><svg
+              class="icon icon-done"
+              viewBox="0 0 16 16"
+              width="16"
+              height="16"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M3 8.5l3 3 7-7" /></svg
+            ><span class="vh">Copy Homebrew install command</span></button
           ><span class="tip" role="status"></span
         ></span>
       </div>
@@ -75,7 +111,7 @@
           src="./frames/hero.svg"
           alt="wvd running in a terminal. The Library pane lists Continue watching first, then Hoshizora Relay, Lantern Harbor season 1 and season 2, Paper Moonlight and The Quiet Orbit, each with how many of its videos are watched. Continue watching is selected and shows three items: Lantern Harbor season 1 episode 4, resume at 12:04 of 23:40; The Quiet Orbit, resume at 1:02:10 of 1:47:00; and Hoshizora Relay episode 6, up next."
           width="904"
-          height="504"
+          height="548"
         />
         <figcaption>
           A real wvd screen, captured from the %VITE_VERSION% release in CI. The library is made-up
@@ -118,59 +154,71 @@
       </ul>
 
       <h2>A quick tour</h2>
-      <ol class="storyboard">
-        <li>
-          <figure>
-            <img
-              class="frame"
-              src="./frames/search.svg"
-              alt='wvd with the search "hosh". The Library pane shows only Hoshizora Relay. The Episodes pane lists episodes 1 to 5 as watched, and episode 6 is selected and unwatched. The File pane shows the original filename, Hoshizora Relay - 06 [1080p].mkv.'
-              width="904"
-              height="504"
-              loading="lazy"
-              decoding="async"
-            />
-            <figcaption data-claim="C2 C26">
+      <div class="storyboard">
+        <figure>
+          <figcaption>
+            <h3 data-claim="C2">Search as you type</h3>
+            <p data-claim="C2 C26">
               Press / and type a few letters. Fuzzy search narrows the library as you type. Press n
               to jump to the next unwatched episode.
-            </figcaption>
-          </figure>
-        </li>
-        <li>
-          <figure>
+            </p>
+          </figcaption>
+          <picture>
+            <source srcset="./frames/search.svg" media="(prefers-color-scheme: dark)" />
             <img
               class="frame"
-              src="./frames/extras.svg"
-              alt="wvd showing the Specials and extras view for Hoshizora Relay, with Hoshizora Relay - 06.5 Recap and Hoshizora Relay NCOP, both unwatched."
+              src="./frames/search-light.svg"
+              alt='wvd with the search "hosh". The Library pane shows only Hoshizora Relay. The Episodes pane lists episodes 1 to 5 as watched, and episode 6 is selected and unwatched. The File pane shows the original filename, Hoshizora Relay - 06 [1080p].mkv.'
               width="904"
-              height="504"
+              height="548"
               loading="lazy"
               decoding="async"
             />
-            <figcaption data-claim="C26 C18">
+          </picture>
+        </figure>
+        <figure>
+          <figcaption>
+            <h3 data-claim="C26 C18">Specials and extras, kept apart</h3>
+            <p data-claim="C26 C18">
               Press e for specials and extras. Decimal episodes like 6.5, OVAs and creditless
               openings stay out of the episode list.
-            </figcaption>
-          </figure>
-        </li>
-        <li>
-          <figure>
+            </p>
+          </figcaption>
+          <picture>
+            <source srcset="./frames/extras.svg" media="(prefers-color-scheme: dark)" />
             <img
               class="frame"
-              src="./frames/play-next.svg"
-              alt="wvd with a Play next episode? dialog for Lantern Harbor season 1 episode 5. Enter or y plays it; Esc or n returns to the library."
+              src="./frames/extras-light.svg"
+              alt="wvd showing the Specials and extras view for Hoshizora Relay, with Hoshizora Relay - 06.5 Recap and Hoshizora Relay NCOP, both unwatched."
               width="904"
-              height="504"
+              height="548"
               loading="lazy"
               decoding="async"
             />
-            <figcaption data-claim="C25">
+          </picture>
+        </figure>
+        <figure>
+          <figcaption>
+            <h3 data-claim="C25">The next episode, when you're ready</h3>
+            <p data-claim="C25">
               When an episode plays to the end, mpv closes and wvd offers the next one. It waits for
               you to confirm.
-            </figcaption>
-          </figure>
-        </li>
-      </ol>
+            </p>
+          </figcaption>
+          <picture>
+            <source srcset="./frames/play-next.svg" media="(prefers-color-scheme: dark)" />
+            <img
+              class="frame"
+              src="./frames/play-next-light.svg"
+              alt="wvd with a Play next episode? dialog for Lantern Harbor season 1 episode 5. Enter or y plays it; Esc or n returns to the library."
+              width="904"
+              height="548"
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+        </figure>
+      </div>
 
       <h2 id="install">Install</h2>
 
@@ -179,7 +227,28 @@
         <pre><code id="cmd-brew">brew install ieraasyl/tap/wvd</code></pre>
         <span class="copy"
           ><button type="button" class="copy-button" command="--copy" commandfor="cmd-brew" hidden>
-            Copy<span class="vh"> Homebrew install command</span></button
+            <svg
+              class="icon icon-copy"
+              viewBox="0 0 16 16"
+              width="16"
+              height="16"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <rect x="5.5" y="5.5" width="8" height="8" rx="2" />
+              <path
+                d="M10.5 3.5V3A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"
+              /></svg
+            ><svg
+              class="icon icon-done"
+              viewBox="0 0 16 16"
+              width="16"
+              height="16"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M3 8.5l3 3 7-7" /></svg
+            ><span class="vh">Copy Homebrew install command</span></button
           ><span class="tip" role="status"></span
         ></span>
       </div>
@@ -239,7 +308,28 @@ install -m 755 wvd "$HOME/.local/bin/wvd"</code></pre>
             commandfor="cmd-manual"
             hidden
           >
-            Copy<span class="vh"> manual install commands</span></button
+            <svg
+              class="icon icon-copy"
+              viewBox="0 0 16 16"
+              width="16"
+              height="16"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <rect x="5.5" y="5.5" width="8" height="8" rx="2" />
+              <path
+                d="M10.5 3.5V3A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"
+              /></svg
+            ><svg
+              class="icon icon-done"
+              viewBox="0 0 16 16"
+              width="16"
+              height="16"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M3 8.5l3 3 7-7" /></svg
+            ><span class="vh">Copy manual install commands</span></button
           ><span class="tip" role="status"></span
         ></span>
       </div>
@@ -255,7 +345,28 @@ install -m 755 wvd "$HOME/.local/bin/wvd"</code></pre>
         <pre><code id="cmd-cargo">cargo install wvd --locked</code></pre>
         <span class="copy"
           ><button type="button" class="copy-button" command="--copy" commandfor="cmd-cargo" hidden>
-            Copy<span class="vh"> Cargo install command</span></button
+            <svg
+              class="icon icon-copy"
+              viewBox="0 0 16 16"
+              width="16"
+              height="16"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <rect x="5.5" y="5.5" width="8" height="8" rx="2" />
+              <path
+                d="M10.5 3.5V3A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"
+              /></svg
+            ><svg
+              class="icon icon-done"
+              viewBox="0 0 16 16"
+              width="16"
+              height="16"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M3 8.5l3 3 7-7" /></svg
+            ><span class="vh">Copy Cargo install command</span></button
           ><span class="tip" role="status"></span
         ></span>
       </div>
