@@ -1,3 +1,8 @@
 allowBuilds:
   esbuild: false
   workerd: false
+overrides:
+  # @lhci/cli only uses chrome-launcher to find Chrome. Its 0.13 pulls in rimraf 3 and a
+  # vulnerable glob 7, which has no patched release; 1.x, as lighthouse uses, needs neither.
+  # Remove once @lhci/cli depends on chrome-launcher 1.x.
+  "@lhci/cli>chrome-launcher": 1.2.3
