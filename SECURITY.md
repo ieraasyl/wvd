@@ -13,8 +13,8 @@ Please report it privately through
 not in a public issue. Include the wvd version, your OS, and the steps or files
 that trigger it.
 
-You'll get a reply within a week. Once a fix is released, the advisory is
-published with credit to you, unless you'd rather stay anonymous.
+Once a fix is released, the advisory is published with credit to you, unless
+you'd rather stay anonymous.
 
 Examples of what to report:
 
