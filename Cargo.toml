@@ -5,6 +5,7 @@ edition = "2024"
 rust-version = "1.100.0"
 description = "Browse and resume your local media library from the terminal"
 license = "MIT"
+homepage = "https://wvd.ieraasyl.workers.dev"
 repository = "https://github.com/ieraasyl/wvd"
 exclude = ["/site"]
 
