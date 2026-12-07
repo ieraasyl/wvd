@@ -20,6 +20,7 @@ on:
       - site/**
       - .github/workflows/site.yml
       - README.md
+      - .github/readme/**
       - src/**
       - Cargo.toml
       - Cargo.lock

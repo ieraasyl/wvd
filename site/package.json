@@ -9,6 +9,7 @@
     "test": "vp test",
     "test:e2e": "playwright test -c tests/e2e/playwright.config.mjs",
     "lighthouse": "node tests/lighthouse.mjs",
+    "readme-images": "node scripts/readme-images.mjs",
     "serve": "wrangler dev --port 8787 --ip 127.0.0.1"
   },
   "devDependencies": {
