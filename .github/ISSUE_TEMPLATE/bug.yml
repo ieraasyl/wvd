@@ -1,0 +1,35 @@
+name: Something else is broken
+description: A crash, an error, playback trouble, lost progress, or anything else that doesn't work as described.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Include any error message exactly as shown.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `wvd resume`
+        2. Quit mpv with q halfway through
+        3. ...
+  - type: input
+    id: version
+    attributes:
+      label: wvd version
+      description: The output of `wvd --version`.
+      placeholder: wvd 0.6.0
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Your OS, terminal app, mpv version (`mpv --version`, first line), and how you installed wvd.
+      placeholder: macOS 26.1, Terminal, mpv v0.40.0, Homebrew
+    validations:
+      required: true

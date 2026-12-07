@@ -1,0 +1,45 @@
+name: A file is misread
+description: wvd shows a video under the wrong title, season, or episode, or doesn't show it at all.
+labels: [library]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        wvd reads titles, seasons, and episodes from file and folder names, so the exact names are what we need. Replace anything private with a stand-in of the same shape, such as `Show.S01E02.1080p.mkv`.
+  - type: textarea
+    id: paths
+    attributes:
+      label: File paths
+      description: The full path of each misread file, starting from your media folder. Include a correctly read file from the same folder if there is one.
+      placeholder: |
+        Anime/Show Season 2/[Group] Show - 03v2 [1080p].mkv
+        Anime/Show Season 2/[Group] Show - 04 [1080p].mkv
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What wvd shows
+      description: Paste the lines for this title from `wvd list`, or describe what you see in the browser.
+      placeholder: |
+        Show · Season 2
+          Episode 04  [Unwatched]
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      placeholder: Episode 03 of season 2, listed before episode 04.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: wvd version
+      description: The output of `wvd --version`.
+      placeholder: wvd 0.6.0
+    validations:
+      required: true
