@@ -1,11 +1,63 @@
-<img src="site/public/favicon.svg" alt="" width="64" height="64">
+<div align="center">
 
-# wvd
+<h1>
+  <img src="site/public/favicon.svg" alt="" width="96" height="96">
+  <br>
+  wvd
+</h1>
 
-A terminal browser for your local movies, anime, and TV shows. Search your
-library, play in mpv, and pick up where you left off.
+A terminal browser for your local movies, anime, and TV shows.<br>
+Search your library, play in mpv, and pick up where you left off.
 
-[User guide](#user-guide) · [Development](#development)
+[![crates.io](https://img.shields.io/crates/v/wvd)](https://crates.io/crates/wvd)
+[![CI](https://github.com/ieraasyl/wvd/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ieraasyl/wvd/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/crates/l/wvd)](LICENSE)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/wvd-dark.svg">
+  <img src=".github/readme/wvd-light.svg" width="904" alt="wvd in a terminal. The Library pane lists Continue watching first, then each show and movie with how many of its videos are watched. Continue watching shows an episode and a movie to resume and the next episode of another show.">
+</picture>
+
+[Homepage](https://wvd.ieraasyl.workers.dev) | [Quick start](#quick-start) | [User guide](#user-guide)
+
+</div>
+
+## Why wvd
+
+- **Your files, your machine.** wvd makes no network requests and needs no
+  account. Titles, seasons, and episodes come from your filenames and folders,
+  not online metadata.
+- **Reads messy names.** `Show.S02E10`, `Show 2x10`, and `Show - 03v2` all
+  become episodes, sorted by number, with season information taken from folder
+  names too.
+- **Continue watching.** For each show you started, wvd lists the episode you
+  are partway through, or the next one after the last you watched, even in a
+  later season. Unfinished movies are listed too.
+- **Saves as you watch.** Progress is saved every five seconds. A video counts
+  as watched when it ends or passes 95%, and you can change that threshold.
+- **History follows your files.** Move or rename a video and wvd recognizes it
+  by its size and a fingerprint of its contents, and restores its progress.
+- **Take your history with you.** Export it to a file and merge it on another
+  computer. When both have the same video, the newer entry wins.
+- **Plays in mpv.** Your mpv, with its usual controls for seeking, subtitles,
+  and audio tracks.
+
+## Quick start
+
+wvd runs on macOS and Linux. With [Homebrew](https://brew.sh), install it and
+start browsing `~/Movies`:
+
+```sh
+brew install ieraasyl/tap/wvd
+wvd
+```
+
+Press Enter on a title, then Enter on an episode to play it. Next time, run
+`wvd resume` to continue where you stopped. On Linux, also install mpv. For
+other ways to install, media in other folders, and every shortcut, read the
+[user guide](#user-guide).
+
+Found a file wvd misreads or a bug? [Open an issue](https://github.com/ieraasyl/wvd/issues/new).
 
 ## User guide
 
@@ -285,6 +337,10 @@ request changes the manifest, lockfile, toolchain pin, or audit workflow.
    can use the `release` environment that holds the tap's deploy key. The
    workflow publishes only immutable releases and refuses to replace a newer
    formula with an older version.
+4. Publishing also deploys the homepage for the new release. When the **Site**
+   run finishes, run `pnpm readme-images` in `site/` to refresh the screenshots
+   at the top of this README from the homepage, and commit any changes in
+   `.github/readme/`.
 
 ## License
 
