@@ -57,7 +57,7 @@ Press Enter on a title, then Enter on an episode to play it. Next time, run
 other ways to install, media in other folders, and every shortcut, read the
 [user guide](#user-guide).
 
-Found a file wvd misreads or a bug? [Open an issue](https://github.com/ieraasyl/wvd/issues/new).
+Found a file wvd misreads or a bug? [Open an issue](https://github.com/ieraasyl/wvd/issues/new/choose).
 
 ## User guide
 
