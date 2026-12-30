@@ -4,8 +4,9 @@ use std::{collections::BTreeMap, path::PathBuf, sync::LazyLock};
 use walkdir::WalkDir;
 
 static BRACKETS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[[^\]]*\]").unwrap());
-static STANDARD: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)^(.*?)\bS(\d{1,2})[.\s]*E(\d+(?:\.\d+)?)(?:\b|\s)").unwrap());
+static STANDARD: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^(.*?)\bS(\d{1,2})[.\s]*E(\d+(?:\.\d+)?)(?:v\d+)?\b").unwrap()
+});
 static CROSS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^(.*?)\b(\d{1,2})x(\d{1,3}(?:\.\d+)?)(?:\b|\s)").unwrap());
 static ANIME: LazyLock<Regex> =
@@ -241,6 +242,12 @@ mod tests {
 
     #[test]
     fn parses_scene_names_and_loose_files() {
+        let revised = parse(PathBuf::from("[Judas] ShanFro - S01E04v2.mkv"), None);
+        assert_eq!(
+            (revised.title.as_str(), revised.season, revised.episode),
+            ("ShanFro", Some(1), Some(4.0))
+        );
+
         let tv = parse(PathBuf::from("Some.Show.S02E10.1080p.mkv"), None);
         assert_eq!(
             (tv.title.as_str(), tv.season, tv.episode),
