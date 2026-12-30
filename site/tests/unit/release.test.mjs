@@ -2,7 +2,7 @@
 // and must never replace a newer version that is live. The fixtures are the GitHub API's
 // responses for v0.5.1 (immutable) and v0.4.0 (published before immutable releases),
 // trimmed to the fields the script reads.
-import { describe, expect, test } from "vite-plus/test";
+import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { join } from "node:path";
 import { site, read } from "../helpers.mjs";
 import {
@@ -12,7 +12,8 @@ import {
   checkNotOlder,
   checkRelease,
   compareTags,
-  liveTag,
+  liveBuild,
+  waitForBuild,
 } from "../../scripts/release.mjs";
 
 const fixture = (tag) => JSON.parse(read(join(site, "tests/unit/fixtures", `release-${tag}.json`)));
@@ -70,18 +71,18 @@ describe("live version", () => {
   });
 
   test("a 404 means nothing is deployed yet", () => {
-    expect(liveTag(404, "error code: 1042")).toBeNull();
+    expect(liveBuild(404, "error code: 1042")).toBeNull();
     expect(() => checkNotOlder("v0.5.1", null)).not.toThrow();
   });
 
   test("any other failure stops the deploy", () => {
-    expect(() => liveTag(500, "")).toThrow(/500/);
-    expect(() => liveTag(200, "<html>")).toThrow(/JSON/);
-    expect(() => liveTag(200, '{"tag":"latest"}')).toThrow(/tag/);
+    expect(() => liveBuild(500, "")).toThrow(/500/);
+    expect(() => liveBuild(200, "<html>")).toThrow(/JSON/);
+    expect(() => liveBuild(200, '{"tag":"latest"}')).toThrow(/tag/);
   });
 
   test("the same version may be deployed again", () => {
-    expect(() => checkNotOlder("v0.5.1", liveTag(200, '{"tag":"v0.5.1"}'))).not.toThrow();
+    expect(() => checkNotOlder("v0.5.1", liveBuild(200, '{"tag":"v0.5.1"}').tag)).not.toThrow();
   });
 
   test("a newer version may replace an older one", () => {
@@ -89,18 +90,55 @@ describe("live version", () => {
   });
 
   test("a version older than production's release.json is refused", () => {
-    expect(() => checkNotOlder("v0.5.0", liveTag(200, '{"tag":"v0.5.1"}'))).toThrow(/newer/);
+    expect(() => checkNotOlder("v0.5.0", liveBuild(200, '{"tag":"v0.5.1"}').tag)).toThrow(/newer/);
     expect(() => checkNotOlder("v0.9.0", "v0.10.0")).toThrow(/newer/);
+  });
+});
+
+describe("deployment readiness", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  test("rejects an invalid run ID before writing workflow outputs", () => {
+    expect(() => liveBuild(200, '{"tag":"v0.6.0","run":"bad"}')).toThrow(/run ID/);
+  });
+
+  test.each([
+    ["deploy", 101, 102],
+    ["rollback", 102, 101],
+  ])("waits for the right build of the same tag on %s", async (_, stale, expected) => {
+    vi.useFakeTimers();
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ tag: "v0.6.0", run: stale }))
+      .mockResolvedValueOnce(Response.json({ tag: "v0.6.0", run: expected }));
+    vi.stubGlobal("fetch", fetch);
+    const ready = waitForBuild("v0.6.0", String(expected), "https://example.com");
+    await vi.advanceTimersByTimeAsync(3000);
+    await ready;
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  test("fails if the requested build never arrives", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", async () => Response.json({ tag: "v0.6.0", run: 101 }));
+    const failure = expect(waitForBuild("v0.6.0", "102", "https://example.com")).rejects.toThrow(
+      /101.*102.*90 s/,
+    );
+    await vi.advanceTimersByTimeAsync(90_000);
+    await failure;
   });
 });
 
 describe("weekly check", () => {
   test("passes when production has the latest release", () => {
-    expect(() => checkCurrent("v0.5.1", liveTag(200, '{"tag":"v0.5.1"}'))).not.toThrow();
+    expect(() => checkCurrent("v0.5.1", liveBuild(200, '{"tag":"v0.5.1"}').tag)).not.toThrow();
   });
 
   test("fails when production is behind, or has nothing deployed", () => {
     expect(() => checkCurrent("v0.6.0", "v0.5.1")).toThrow(/latest release v0\.6\.0/);
-    expect(() => checkCurrent("v0.5.1", liveTag(404, ""))).toThrow(/nothing deployed/);
+    expect(() => checkCurrent("v0.5.1", null)).toThrow(/nothing deployed/);
   });
 });
