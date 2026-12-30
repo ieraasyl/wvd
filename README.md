@@ -44,8 +44,8 @@ Search your library, play in mpv, and pick up where you left off.
 
 ## Quick start
 
-wvd runs on macOS and Linux. With [Homebrew](https://brew.sh), install it and
-start browsing `~/Movies`:
+wvd supports Apple Silicon Macs and x86-64 Linux. With [Homebrew](https://brew.sh),
+install it and start browsing `~/Movies`:
 
 ```sh
 brew install ieraasyl/tap/wvd
@@ -82,13 +82,11 @@ your [configuration](#configuration), because the app does not put `mpv` on
 your `PATH`. On Linux, use your distribution's package manager.
 
 Download the archive for your computer. If you're unsure which CPU you have,
-run `uname -m` in Terminal. Linux usually reports `aarch64` for ARM64.
+run `uname -m` in Terminal. Look for `arm64` on macOS or `x86_64` on Linux.
 
 | Computer | Download |
 | --- | --- |
 | macOS, Apple Silicon | [wvd-macos-arm64.tar.gz](https://github.com/ieraasyl/wvd/releases/latest/download/wvd-macos-arm64.tar.gz) |
-| macOS, Intel | [wvd-macos-x86_64.tar.gz](https://github.com/ieraasyl/wvd/releases/latest/download/wvd-macos-x86_64.tar.gz) |
-| Linux, ARM64 | [wvd-linux-arm64.tar.gz](https://github.com/ieraasyl/wvd/releases/latest/download/wvd-linux-arm64.tar.gz) |
 | Linux, x86-64 | [wvd-linux-x86_64.tar.gz](https://github.com/ieraasyl/wvd/releases/latest/download/wvd-linux-x86_64.tar.gz) |
 
 Extract the archive and open Terminal in the extracted folder. For example,
@@ -327,11 +325,11 @@ request changes the manifest, lockfile, toolchain pin, or audit workflow.
 2. Run **Release binaries** from `main` in GitHub Actions and enter the tag.
    The workflow builds and tests each archive from that tagged source.
 3. Wait until the latest **Release binaries** run for the tag has succeeded,
-   then check that the draft contains the four archives and `SHA256SUMS`, and
+   then check that the draft contains both archives and `SHA256SUMS`, and
    publish it. A rerun replaces the files one at a time, so publishing during a
    run can pair new checksums with an old archive. Releases are immutable once
    published, so a fix needs a new version.
-   Publishing runs **Homebrew formula**, which tests the formula on all four
+   Publishing runs **Homebrew formula**, which tests the formula on both
    platforms and pushes it to [ieraasyl/homebrew-tap](https://github.com/ieraasyl/homebrew-tap).
    To retry, run it from `main` and enter the tag. Only `main` and release tags
    can use the `release` environment that holds the tap's deploy key. The
