@@ -8,12 +8,13 @@
 //     at $SITE_ORIGIN/release.json. Appends RELEASE_TAG to $GITHUB_ENV and tag to
 //     $GITHUB_OUTPUT when they are set.
 //   node scripts/release.mjs guard <tag>
-//     Only the live check, for right before a deploy. Appends live=<tag>, or live= when
-//     nothing is deployed, to $GITHUB_OUTPUT.
+//     Check right before a deploy. Save the live tag and build run ID to
+//     $GITHUB_OUTPUT for rollback. Both are empty before the first deploy.
 //   node scripts/release.mjs current <tag>
 //     Fails unless $SITE_ORIGIN/release.json shows <tag>, for the weekly check.
-//   node scripts/release.mjs wait <tag>
-//     Waits up to 90 s for $SITE_ORIGIN/release.json to show <tag>, after a deploy.
+//   node scripts/release.mjs wait <tag> <run>
+//     Wait up to 90 s for the exact build after a deploy or rollback. A site-only
+//     change reuses the release tag, so the tag alone cannot identify the build.
 //
 // Needs GH_REPO, such as owner/name, and gh signed in (GH_TOKEN in CI) for resolve, and
 // SITE_ORIGIN for --live, guard, current and wait.
@@ -66,23 +67,24 @@ export function checkRelease(release, cargoToml) {
   return tag;
 }
 
-/**
- * Reads the live version from a release.json response: null for a 404 (nothing deployed
- * yet), the tag for a valid 200, and an error for anything else.
- */
-export function liveTag(status, body) {
+/** A 404 means nothing is deployed yet. Older builds may have no run ID. */
+export function liveBuild(status, body) {
   if (status === 404) return null;
   if (status !== 200) throw new Error(`release.json answered HTTP ${status}.`);
-  let tag;
+  let release;
   try {
-    tag = JSON.parse(body).tag;
+    release = JSON.parse(body);
   } catch {
     throw new Error("release.json is not JSON.");
   }
+  const { tag, run } = release ?? {};
   if (typeof tag !== "string" || !TAG.test(tag)) {
     throw new Error(`release.json has no v1.2.3 tag: ${tag}`);
   }
-  return tag;
+  if (run !== undefined && (!Number.isSafeInteger(run) || run <= 0)) {
+    throw new Error("release.json has an invalid build run ID");
+  }
+  return { tag, run };
 }
 
 /** Throws if the live tag is newer than the one about to be deployed. */
@@ -106,7 +108,7 @@ async function fetchLive(origin) {
     cache: "no-store",
     signal: AbortSignal.timeout(30_000),
   });
-  return liveTag(response.status, await response.text());
+  return liveBuild(response.status, await response.text());
 }
 
 function siteOrigin() {
@@ -118,9 +120,12 @@ function siteOrigin() {
 }
 
 async function guard(tag, origin) {
-  const live = await fetchLive(origin);
+  const build = await fetchLive(origin);
+  const live = build?.tag ?? null;
   checkNotOlder(tag, live);
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `live=${live ?? ""}\n`);
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `live=${live ?? ""}\nlive_run=${build?.run ?? ""}\n`);
+  }
   console.log(
     live ? `release: the site has ${live}; ${tag} may replace it` : "release: nothing live yet",
   );
@@ -144,14 +149,16 @@ async function resolve(withLive) {
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `tag=${tag}\n`);
 }
 
-async function wait(tag, origin) {
+export async function waitForBuild(tag, run, origin) {
+  const expected = `${tag} (run ${run || "unknown"})`;
   const deadline = Date.now() + 90_000;
   let last;
   while (Date.now() < deadline) {
     try {
-      last = await fetchLive(origin);
-      if (last === tag) {
-        console.log(`release: the site serves ${tag}`);
+      const build = await fetchLive(origin);
+      last = build ? `${build.tag} (run ${build.run ?? "unknown"})` : "nothing deployed";
+      if (build?.tag === tag && String(build.run ?? "") === run) {
+        console.log(`release: the site serves ${expected}`);
         return;
       }
     } catch (error) {
@@ -159,22 +166,26 @@ async function wait(tag, origin) {
     }
     await new Promise((done) => setTimeout(done, 3_000));
   }
-  throw new Error(`The site still answers ${last} instead of ${tag} after 90 s.`);
+  throw new Error(`The site still answers ${last} instead of ${expected} after 90 s.`);
 }
 
-async function main([command, arg]) {
+async function main([command, arg, run]) {
   if (command === "resolve" && (arg === undefined || arg === "--live")) {
     return resolve(arg === "--live");
   }
   if (TAG.test(arg ?? "")) {
     if (command === "guard") return guard(arg, siteOrigin());
-    if (command === "wait") return wait(arg, siteOrigin());
+    if (command === "wait" && run !== undefined && /^\d*$/.test(run)) {
+      return waitForBuild(arg, run, siteOrigin());
+    }
     if (command === "current") {
-      checkCurrent(arg, await fetchLive(siteOrigin()));
+      checkCurrent(arg, (await fetchLive(siteOrigin()))?.tag ?? null);
       return console.log(`release: the site has the latest release, ${arg}`);
     }
   }
-  throw new Error("usage: release.mjs resolve [--live] | guard <tag> | current <tag> | wait <tag>");
+  throw new Error(
+    "usage: release.mjs resolve [--live] | guard <tag> | current <tag> | wait <tag> <run>",
+  );
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

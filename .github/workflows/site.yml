@@ -311,10 +311,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec wrangler deploy --message "Site for $RELEASE_TAG from ${GITHUB_SHA::12}"
 
-      - name: Production serves the new version
+      - name: Production serves the new build
         id: live
         working-directory: site
-        run: node scripts/release.mjs wait "$RELEASE_TAG"
+        run: node scripts/release.mjs wait "$RELEASE_TAG" "$GITHUB_RUN_ID"
 
       # Headers, byte-for-byte HTML, CSP, third parties, cookies and the 404 page, against
       # what Cloudflare actually serves.
@@ -334,6 +334,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PREVIOUS: ${{ steps.previous.outputs.version }}
+          LIVE_RUN: ${{ steps.guard.outputs.live_run }}
           LIVE: ${{ steps.guard.outputs.live }}
         run: |
           if [[ -z $PREVIOUS ]]; then
@@ -341,7 +342,7 @@ jobs:
             exit 1
           fi
           pnpm exec wrangler rollback "$PREVIOUS" --message "Production checks failed for $RELEASE_TAG"
-          if [[ -n $LIVE ]]; then node scripts/release.mjs wait "$LIVE"; fi
+          if [[ -n $LIVE ]]; then node scripts/release.mjs wait "$LIVE" "$LIVE_RUN"; fi
 
       # These fail the job but don't roll back: the previous version links the same places,
       # and lab metrics vary between runs.
