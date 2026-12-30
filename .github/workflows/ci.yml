@@ -1,35 +1,85 @@
 name: CI
 
 on:
-  push:
   pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+
 jobs:
+  # Both matrix names are required by Protect main, even on non-Rust PRs.
   check:
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+
+      # Compare the tested merge tree with its base. Unknown files, multi-commit
+      # pushes outside the shallow checkout, tags and manual runs get full CI.
+      - name: Check for changes outside the site, docs and packaging
+        id: scope
+        if: >-
+          github.event_name == 'pull_request'
+          || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ $(git rev-parse --verify --quiet HEAD^1) == "$BASE" ]] &&
+             git diff --quiet "$BASE" HEAD -- . \
+               ':(exclude)site' ':(exclude)packaging' ':(exclude,glob)*.md' \
+               ':(exclude).github/ISSUE_TEMPLATE' ':(exclude).github/readme' \
+               ':(exclude).github/workflows/audit.yml' ':(exclude).github/workflows/crates.yml' \
+               ':(exclude).github/workflows/homebrew.yml' ':(exclude).github/workflows/release.yml' \
+               ':(exclude).github/workflows/site.yml'; then
+            echo 'skip=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      # The runner's rustup reads the version and components from rust-toolchain.toml.
+      - name: Check formatting
+        if: steps.scope.outputs.skip != 'true'
+        run: cargo fmt --check
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: steps.scope.outputs.skip != 'true'
         with:
-          toolchain: '1.100.0'
-          components: rustfmt, clippy
-      - run: cargo fmt --check
-      - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked
-      - name: Install mpv on Linux
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y mpv
-      - name: Install mpv on macOS
-        if: runner.os == 'macOS'
-        run: brew install mpv
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Lint and test while installing mpv
+        if: steps.scope.outputs.skip != 'true'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: |
+          if [[ $RUNNER_OS == macOS ]]; then
+            brew install mpv &
+          else
+            (sudo apt-get update && sudo apt-get install -y --no-install-recommends mpv) &
+          fi
+          install_pid=$!
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          wait "$install_pid"
+
       - name: Verify real mpv playback
+        if: steps.scope.outputs.skip != 'true'
         timeout-minutes: 5
         run: cargo test --locked real_mpv -- --ignored

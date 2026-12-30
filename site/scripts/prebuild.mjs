@@ -20,6 +20,7 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync } from "nod
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
+import { ASSETS } from "./release.mjs";
 
 const site = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -362,7 +363,6 @@ export function frameToSvg(ansi, { columns, rows, name, palette = PALETTES.dark 
 // ---------------------------------------------------------------------------------------
 
 const OG_BUDGET = 300 * 1024;
-const PLATFORMS = ["macos-arm64", "macos-x86_64", "linux-arm64", "linux-x86_64"];
 const FRAMES = ["hero", "search", "extras", "play-next"];
 
 function settings() {
@@ -541,9 +541,7 @@ async function main() {
         version: tag.slice(1),
         // Left out of local builds, which no run made.
         run,
-        downloads: [...PLATFORMS.map((p) => `wvd-${p}.tar.gz`), "SHA256SUMS"].map(
-          (file) => `${downloadBase}/${file}`,
-        ),
+        downloads: ASSETS.map((file) => `${downloadBase}/${file}`),
       },
       null,
       2,

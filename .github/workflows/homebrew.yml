@@ -17,6 +17,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: homebrew-run-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   render:
     if: github.event_name != 'release' || !github.event.release.prerelease
@@ -72,10 +76,6 @@ jobs:
         include:
           - platform: macos-arm64
             runner: macos-15
-          - platform: macos-x86_64
-            runner: macos-15-intel
-          - platform: linux-arm64
-            runner: ubuntu-24.04-arm
           - platform: linux-x86_64
             runner: ubuntu-24.04
     runs-on: ${{ matrix.runner }}
@@ -138,16 +138,16 @@ jobs:
         working-directory: tap
         run: |
           if [[ -e Formula/wvd.rb ]]; then
-            # All four platform URLs must be release URLs for one version, or the current
-            # version is unknown and could be newer than this one.
-            # Any url call counts, with or without parentheses, so none can hide from the check.
+            # Accept the current layout or the complete four-archive layout of the
+            # previous tap. Every URL must name the same version before we compare it.
             urls=$(grep -E '(^|[^[:alnum:]_])url([[:space:]]|\()' Formula/wvd.rb || true)
             pattern='^[[:space:]]*url "https://github\.com/ieraasyl/wvd/releases/download/v([0-9]+\.[0-9]+\.[0-9]+)/wvd-((macos|linux)-(arm64|x86_64))\.tar\.gz"$'
             matching=$(grep -cE "$pattern" <<< "$urls" || true)
             versions=$(sed -nE "s#$pattern#\\1#p" <<< "$urls" | sort -u)
             platforms=$(sed -nE "s#$pattern#\\2#p" <<< "$urls" | sort | tr '\n' ' ')
-            if [[ $(grep -c . <<< "$urls") -ne 4 || "$matching" -ne 4 \
-              || "$platforms" != "linux-arm64 linux-x86_64 macos-arm64 macos-x86_64 " \
+            if [[ $(grep -c . <<< "$urls") -ne "$matching" \
+              || ( "$platforms" != "linux-x86_64 macos-arm64 " \
+                && "$platforms" != "linux-arm64 linux-x86_64 macos-arm64 macos-x86_64 " ) \
               || -z "$versions" || "$versions" == *$'\n'* ]]; then
               echo "Could not read one version from the tap's formula URLs:"
               printf '%s\n' "${urls:-none}"

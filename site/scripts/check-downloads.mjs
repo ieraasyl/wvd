@@ -4,6 +4,7 @@
 //
 // Usage: node scripts/check-downloads.mjs <path or URL of release.json>
 import { readFileSync } from "node:fs";
+import { ASSETS } from "./release.mjs";
 
 const source = process.argv[2];
 if (!source) throw new Error("usage: check-downloads.mjs <path or URL of release.json>");
@@ -16,8 +17,11 @@ const release = JSON.parse(
 );
 const sumsUrl = release.downloads.find((url) => url.endsWith("/SHA256SUMS"));
 const archives = release.downloads.filter((url) => url !== sumsUrl);
-if (!sumsUrl || archives.length !== 4) {
-  throw new Error(`expected four archives and SHA256SUMS, got ${release.downloads.join(" ")}`);
+// A rollback may serve an older page with extra archives. Check those links too.
+for (const file of ASSETS) {
+  if (!release.downloads.some((url) => url.endsWith(`/${file}`))) {
+    throw new Error(`release.json is missing ${file}`);
+  }
 }
 
 let ok = true;

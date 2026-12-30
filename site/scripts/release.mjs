@@ -3,7 +3,7 @@
 //
 //   node scripts/release.mjs resolve [--live]
 //     Picks the latest release and checks it: a v1.2.3 tag, published, not a prerelease,
-//     immutable, Cargo.toml at the tag has the same version, and all four archives and
+//     immutable, Cargo.toml at the tag has the same version, and both archives and
 //     SHA256SUMS are attached. With --live, it also refuses a version older than the one
 //     at $SITE_ORIGIN/release.json. Appends RELEASE_TAG to $GITHUB_ENV and tag to
 //     $GITHUB_OUTPUT when they are set.
@@ -22,13 +22,7 @@ import { appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 export const TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
-export const ASSETS = [
-  "wvd-macos-arm64.tar.gz",
-  "wvd-macos-x86_64.tar.gz",
-  "wvd-linux-arm64.tar.gz",
-  "wvd-linux-x86_64.tar.gz",
-  "SHA256SUMS",
-];
+export const ASSETS = ["wvd-macos-arm64.tar.gz", "wvd-linux-x86_64.tar.gz", "SHA256SUMS"];
 
 /** Compares two v1.2.3 tags numerically, like `sort -V`: negative, zero or positive. */
 export function compareTags(a, b) {

@@ -107,9 +107,17 @@ describe("release data", () => {
     for (const url of release.downloads) expect(html).toContain(`href="${url}"`);
   });
 
-  test("the download table lists exactly the platforms the release builds", () => {
-    const workflow = read(join(repo, ".github/workflows/release.yml"));
-    const platforms = [...workflow.matchAll(/^\s*- platform: (\S+)$/gm)].map((m) => m[1]).sort();
+  test("the site and Homebrew cover exactly the platforms the release builds", () => {
+    const matrix = (name) => {
+      const workflow = read(join(repo, ".github/workflows", `${name}.yml`));
+      return [...workflow.matchAll(/^\s*- platform: (\S+)$/gm)].map((m) => m[1]).sort();
+    };
+    const platforms = matrix("release");
+    expect(matrix("homebrew")).toEqual(platforms);
+    expect(release.downloads.map((url) => url.split("/").at(-1)).sort()).toEqual([
+      "SHA256SUMS",
+      ...platforms.map((platform) => `wvd-${platform}.tar.gz`),
+    ]);
     const archives = [...html.matchAll(/>wvd-([a-z0-9_-]+)\.tar\.gz</g)].map((m) => m[1]).sort();
     expect(archives).toEqual(platforms);
   });

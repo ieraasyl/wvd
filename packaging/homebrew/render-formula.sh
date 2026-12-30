@@ -26,8 +26,6 @@ checksum() {
 
 base="https://github.com/ieraasyl/wvd/releases/download/v$version"
 macos_arm64=$(checksum macos-arm64)
-macos_x86_64=$(checksum macos-x86_64)
-linux_arm64=$(checksum linux-arm64)
 linux_x86_64=$(checksum linux-x86_64)
 
 cat <<FORMULA
@@ -38,23 +36,18 @@ class Wvd < Formula
   license "MIT"
 
   on_macos do
+    depends_on arch: :arm64
     depends_on "mpv"
 
     on_arm do
       url "$base/wvd-macos-arm64.tar.gz"
       sha256 "$macos_arm64"
     end
-    on_intel do
-      url "$base/wvd-macos-x86_64.tar.gz"
-      sha256 "$macos_x86_64"
-    end
   end
 
   on_linux do
-    on_arm do
-      url "$base/wvd-linux-arm64.tar.gz"
-      sha256 "$linux_arm64"
-    end
+    depends_on arch: :x86_64
+
     on_intel do
       url "$base/wvd-linux-x86_64.tar.gz"
       sha256 "$linux_x86_64"
