@@ -16,6 +16,7 @@ permissions:
 
 concurrency:
   group: release-binaries-${{ inputs.tag || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:

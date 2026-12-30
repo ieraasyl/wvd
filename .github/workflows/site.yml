@@ -22,6 +22,9 @@ on:
       - README.md
       - .github/readme/**
       - src/**
+      - build.rs
+      - .cargo/**
+      - rust-toolchain.toml
       - Cargo.toml
       - Cargo.lock
       - packaging/**
@@ -95,6 +98,10 @@ jobs:
           node-version-file: .node-version
           cache: true
 
+      - name: Lint and format
+        working-directory: site
+        run: pnpm check
+
       # Also refuses a release older than the one live at SITE_ORIGIN.
       - name: Resolve the release
         id: release
@@ -103,18 +110,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: node scripts/release.mjs resolve --live
-
-      # PRs capture the demo from their own source, so UI changes show up in the frames.
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
-        if: github.event_name == 'pull_request'
-        with:
-          toolchain: '1.100.0'
-
-      - name: Build wvd
-        if: github.event_name == 'pull_request'
-        run: |
-          cargo build --release --locked
-          echo "WVD=$PWD/target/release/wvd" >> "$GITHUB_ENV"
 
       # Deploys show the release visitors download.
       - name: Download the released wvd
@@ -128,10 +123,21 @@ jobs:
           (cd "$dir" && sha256sum --check --ignore-missing SHA256SUMS && tar -xzf wvd-linux-x86_64.tar.gz)
           echo "WVD=$dir/wvd-linux-x86_64/wvd" >> "$GITHUB_ENV"
 
-      - name: Install demo and font packages
+      # PRs capture their own optimized binary. Compile while installing the
+      # demo and browser dependencies, keeping the two apt users sequential.
+      - name: Prepare the demo and browsers
         run: |
+          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
+            cargo build --release --locked &
+            build_pid=$!
+            echo "WVD=$PWD/target/release/wvd" >> "$GITHUB_ENV"
+          fi
           sudo apt-get update
-          sudo apt-get install -y tmux mpv ffmpeg fonts-dejavu-core
+          sudo apt-get install -y --no-install-recommends tmux mpv ffmpeg fonts-dejavu-core
+          (cd site && pnpm exec playwright install --with-deps --only-shell chromium webkit firefox)
+          if [[ -n ${build_pid:-} ]]; then
+            wait "$build_pid"
+          fi
 
       - name: Capture demo frames
         timeout-minutes: 5
@@ -139,17 +145,9 @@ jobs:
           sudo install -d -o "$(id -u)" -g "$(id -g)" "$DEMO_HOME"
           site/demo/capture.sh
 
-      - name: Install browsers
-        working-directory: site
-        run: pnpm exec playwright install --with-deps chromium webkit firefox
-
       - name: Build
         working-directory: site
         run: pnpm build
-
-      - name: Lint and format
-        working-directory: site
-        run: pnpm check
 
       - name: File checks
         working-directory: site
@@ -274,7 +272,7 @@ jobs:
 
       - name: Install Chromium
         working-directory: site
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
 
       # Checked again here, since another deploy may have finished while this one queued.
       - name: Refuse to replace a newer version
@@ -436,7 +434,7 @@ jobs:
       - name: Install Chromium
         if: ${{ !cancelled() && steps.dist.outcome == 'success' }}
         working-directory: site
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
 
       - name: Production checks
         if: ${{ !cancelled() && steps.dist.outcome == 'success' }}

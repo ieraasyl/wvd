@@ -14,15 +14,28 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: audit-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   audit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
-        with:
-          toolchain: '1.100.0'
-      - run: cargo install --locked --no-default-features cargo-audit --version 0.23.0
-      - run: cargo audit
+      - name: Verify and unpack cargo-audit from RustSec
+        working-directory: ${{ runner.temp }}
+        run: |
+          package=cargo-audit-x86_64-unknown-linux-gnu-v0.23.0
+          curl -fsSL --retry 3 -o audit.tgz \
+            "https://github.com/RustSec/rustsec/releases/download/cargo-audit/v0.23.0/$package.tgz"
+          echo 'b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59  audit.tgz' | sha256sum -c -
+          tar -xzf audit.tgz --strip-components=1 "$package/cargo-audit"
+      - name: Audit Cargo.lock
+        run: |
+          # Without Cargo the scanner can miss yanked versions.
+          cargo --version
+          "$RUNNER_TEMP/cargo-audit" audit
